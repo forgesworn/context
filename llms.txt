@@ -2,6 +2,8 @@
 
 > Local code graphs and bounded source evidence for coding agents, with an MCP integration and a local workspace dashboard.
 
+Needs: Node.js 24+. Runs on your machine: no hosted service, no account, no money, no Nostr, no Lightning.
+
 ## Documentation
 
 - [Get started](https://github.com/forgesworn/context/blob/main/docs/GETTING-STARTED.md): Build from source and connect to Codex or Claude Code.

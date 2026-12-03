@@ -6,6 +6,8 @@ Every request explicitly selects a checkout; source stays local to the tools.
 
 Local code graphs and bounded evidence for coding agents.
 
+**Needs:** Node.js 24+. Runs on your machine: no hosted service, no account, no money, no Nostr, no Lightning.
+
 [Local graph viewer](docs/LOCAL-GRAPH.md): export a private offline source graph,
 follow static relationships and inspect exact evidence. Rust/Kotlin syntax spans
 are available in exploration and packet planning. [Installed usage accounting](docs/DAILY-USAGE.md)
