@@ -1,4 +1,36 @@
-# Token-reduction benchmark
+# Retrieval benchmarks
+
+## Small, targeted lookups
+
+Run `npm run benchmark:targeted` to check the overhead of a known-identifier
+lookup in TypeScript, Rust and Kotlin. Each short fixture contains a definition,
+a caller and a negative-input check. The two paths are `git grep -n -w -C 2`
+and a fresh in-process MCP server using JSON search followed by a text packet
+planned from the returned lines. Each must return the required code. No project
+code is executed. The fixture lives in a disposable local Git repository.
+
+The command alternates order across three repetitions per language and reports
+minimum, median and maximum elapsed milliseconds and reply tokens. The timer
+includes starting Git or connecting the MCP client and building the index.
+It excludes fixture setup, Node module loading and tokenisation. The offline
+`o200k_base` counts cover tool replies only. The packet includes provenance
+and coverage information that grep does not supply.
+
+On 15 December 2026 the local run returned these token counts, expressed as
+medians with ranges in brackets.
+
+| Fixture | Git grep | Search and packet |
+| --- | ---: | ---: |
+| TypeScript | 111 (111–111) | 691 (686–692) |
+| Rust | 113 (113–113) | 697 (697–698) |
+| Kotlin | 111 (111–111) | 700 (695–700) |
+
+For these small lookups a direct search returned all the requested lines with
+less overhead. The examples say little about unfamiliar code or cross-project
+changes. Whole-task usage, quality, human review time and bills remain unmeasured.
+The existing regression thresholds below are unchanged.
+
+## Token reduction
 
 Run `npm run benchmark:tokens` to compare bounded Context retrieval with the
 naive alternative of sending this repository's complete TypeScript and Markdown

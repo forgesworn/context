@@ -526,7 +526,7 @@ class TestCargo(unittest.TestCase):
         rows = _resolve_one([repo])
         self.assertEqual(rows[0]["reason"], "local-target-not-selected")
 
-    def test_cargo_workspace_unsupported(self):
+    def test_cargo_workspace_unselected(self):
         manifest = {
             "package": {"name": "root"},
             "dependencies": {"alpha": {"workspace": True}},
@@ -534,6 +534,42 @@ class TestCargo(unittest.TestCase):
         repo = _repo("r", "r", _sha40("c"), [_pkg_doc("Cargo.toml", manifest)])
         rows = _resolve_one([repo])
         self.assertEqual(rows[0]["reason"], "workspace-inheritance-unsupported")
+
+    def test_cargo_nested_workspace_resolves_relative_to_its_own_manifest(self):
+        repo = _repo("r", "r", _sha40("c"), [
+            _pkg_doc("Cargo.toml", {"workspace": {"members": ["nested/*"],
+                "dependencies": {"lib": {"path": "outer"}}}}),
+            _pkg_doc("nested/Cargo.toml", {"workspace": {"members": ["app"],
+                "dependencies": {"lib": {"path": "inner"}}}}),
+            _pkg_doc("nested/app/Cargo.toml", {"package": {"name": "app"},
+                "dependencies": {"lib": {"workspace": True, "features": ["fast"]}}}),
+            _pkg_doc("nested/inner/Cargo.toml", {"package": {"name": "lib"}}),
+            _pkg_doc("outer/Cargo.toml", {"package": {"name": "lib"}}),
+        ])
+        row, = _resolve_one([repo])
+        self.assertEqual(row["source"]["manifest"], "nested/inner/Cargo.toml")
+        self.assertEqual(row["workspace"], "nested/Cargo.toml")
+        self.assertEqual(row["requested"]["features"], ["fast"])
+        self.assertEqual(len(row["producerCandidates"]), 2)
+
+    def test_cargo_unverified_workspace_membership_never_selects_by_name(self):
+        for pattern, package, request in [
+            ("other/*", {}, {}),
+            ("**", {}, {}),
+            ("apps/*", {"workspace": "../../other"}, {}),
+            ("apps/*", {}, {"path": "../../lib"}),
+        ]:
+            with self.subTest(pattern=pattern, package=package, request=request):
+                repo = _repo("r", "r", _sha40("c"), [
+                    _pkg_doc("Cargo.toml", {"workspace": {"members": [pattern],
+                        "dependencies": {"lib": {"path": "lib"}}}}),
+                    _pkg_doc("apps/view/Cargo.toml", {"package": {"name": "view", **package},
+                        "dependencies": {"lib": {"workspace": True, **request}}}),
+                    _pkg_doc("lib/Cargo.toml", {"package": {"name": "lib"}}),
+                ])
+                row, = _resolve_one([repo])
+                self.assertIsNone(row["source"])
+                self.assertEqual(row["reason"], "workspace-inheritance-unsupported")
 
     def test_cargo_target_specific(self):
         manifest = {

@@ -167,10 +167,22 @@ pairs. The three OS0 tasks are ordinary use, not controlled baseline arms.
 
 ## Dependencies and immediate handoffs
 
-Start **OS0 now**. OS1 can proceed using the already accepted local workflow
-while the Heartwood owner continues its application task. Start OS2's protocol
-preparation alongside OS1, but run paid comparison arms only after the improved
-handoff passes qualification. Keep model-routing comparisons separate.
+OS0 was accepted on ordinary use. For the next OS1 and OS2 work, keep
+integration opt-in and focus on changes that span projects. Pause expansion
+of the task console while measuring this workflow. A single checkout can use
+the [task-scoped connection](GETTING-STARTED.md). A package change can start
+with a [bounded consumer lookup](DEPENDENCY-SNAPSHOTS.md#trace-consumers).
+Use direct search for small known-symbol tasks, as supported by the
+[targeted retrieval check](../benchmarks/README.md#small-targeted-lookups).
+
+For an impact comparison, record the selected revisions and an independently
+checked list of affected consumers, test scopes and unresolved links before the
+run. Count missed consumers and incorrect source attributions separately from
+review time, repairs, cached input, total tokens and observed costs. Keep the
+OS2 acceptance and token targets above. A deterministic retrieval check does
+not close OS2. Run paid comparison arms only after the improved handoff passes
+qualification and the model and scope are authorised. Keep model-routing
+comparisons separate.
 
 Run Claude client acceptance as OS1a, with its own receipts and eligible account.
 Run OpenCode acceptance as OS1e with its own pinned version, effective agent

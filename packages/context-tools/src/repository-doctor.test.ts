@@ -29,7 +29,7 @@ afterEach(async () => {
 })
 
 describe('repository doctor using installed stdio entrypoint', () => {
-  it('verifies all four tools and source provenance without writes or source text in its report', async () => {
+  it('keeps the setup example and reconnect instructions in sync with the actual server', async () => {
     const root = await fixture()
     const before = await git(root, 'status', '--porcelain', '--untracked-files=all')
     const source = await readFile(join(root, 'example.ts'), 'utf8')
@@ -41,6 +41,10 @@ describe('repository doctor using installed stdio entrypoint', () => {
       evidence: { path: 'example.ts', line: 1, sha256: expect.stringMatching(/^[a-f0-9]{64}$/) },
     })
     expect([...result.tools].sort()).toEqual(['repository_coverage', 'repository_explore', 'repository_graph', 'repository_packet', 'repository_refresh', 'repository_search', 'repository_status'])
+    const guide = await readFile(new URL('../../../docs/GETTING-STARTED.md', import.meta.url), 'utf8')
+    const tools = guide.match(/enabled_tools = (\[[^\]]+\])/u)
+    expect(JSON.parse(tools![1]).sort()).toEqual([...result.binding.enabled_tools].sort())
+    expect(result.nextStep).toContain(`all ${result.tools.length} tools`)
     expect(result.explore).toEqual({ matchedLines: 1, definitions: 1 })
     expect(result.exclusions).toMatchObject({ symlinks: expect.any(Number), unsupported: expect.any(Number) })
     expect(JSON.stringify(result)).not.toContain('PRIVATE_SOURCE_SENTINEL')

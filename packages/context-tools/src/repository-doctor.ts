@@ -630,7 +630,7 @@ export async function diagnoseRepository(
       },
       clientAcceptance: 'not-tested',
       nextStep:
-        'Merge binding into the selected project client configuration, reconnect, and verify all six tools in that client. Directory changes do not retarget the server.',
+        `Merge binding into the selected project client configuration, reconnect, and verify all ${REQUIRED_TOOLS.length} tools in that client. Directory changes do not retarget the server.`,
     };
 
     return report;

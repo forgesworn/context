@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Capture/query explicitly selected dependency evidence without running projects."""
 import argparse
+from collections import defaultdict, deque
 import datetime
 import hashlib
 import json
@@ -319,7 +320,7 @@ def capture(root, spec_path):
             'graph': make_graph(repositories, dependencies), 'installedVerified': False,
             'limitations': ['No registry fetch, installation verification, release attestation or semantic compatibility proof',
                             'Only selected manifests; no code graph or general working-tree overlay',
-                            'Cargo lock resolution and workspace inheritance unsupported',
+                            'Cargo lock resolution unsupported; only selected workspace declarations can be inherited',
                             'npm lock v2/v3 observations are not semver or install validation',
                             'Capture checks detect observed changes, but are not an atomic filesystem snapshot']}
     return validate_snapshot({**body, 'sha256': digest(body)})
@@ -365,6 +366,75 @@ def write_snapshot(path, value):
         raise
 
 
+def impact(value, package, ecosystem=None, producer=None):
+    """Trace a shortest witness per consuming manifest in a freshly captured selection."""
+    require(ecosystem_resolution.NAME.fullmatch(package) and len(package) <= 214, 'Invalid package')
+    if producer is not None:
+        require(any(r['id'] == producer for r in value['repositories']), 'Producer not selected')
+    reverse = defaultdict(list)
+    pending = deque()
+    for row in value['dependencies']:
+        if ecosystem and row['ecosystem'] != ecosystem:
+            continue
+        source = row['source']
+        # A same-name candidate or a lockfile entry never forms a checkout edge.
+        if source:
+            reverse[(source['repo'], source['manifest'])].append(row)
+        if row['packageName'] == package and (producer is None or (source and source['repo'] == producer)):
+            pending.append((row, 1))
+    results = []
+    seen = set()
+    while pending:
+        row, depth = pending.popleft()
+        consumer = row['consumer']
+        key = (consumer['repo'], consumer['manifest'])
+        if key in seen:
+            continue
+        seen.add(key)
+        item = {k: row[k] for k in ('consumer', 'name', 'packageName', 'scope', 'ecosystem',
+                                    'source', 'resolution', 'reason', 'workspace') if k in row}
+        if row['resolution'] == 'locked-artifact':
+            item['lockedVersion'] = row['locked']['version']
+        results.append(dict(item, depth=depth))
+        pending.extend((parent, depth + 1) for parent in reverse[key])
+    return results
+
+
+def print_bounded(result, rows, args):
+    result = {**result, 'matches': len(rows), 'complete': True, 'results': []}
+    require(len(canonical(result).encode()) <= args.max_bytes - 2, 'Query metadata exceeds byte limit')
+    for row in rows:
+        candidate = {**result, 'results': result['results'] + [row]}
+        if len(result['results']) >= args.max_results or len(canonical(candidate).encode()) > args.max_bytes - 2:
+            result['complete'] = False
+            break
+        result['results'].append(row)
+    encoded = canonical(result)
+    require(len(encoded.encode()) + 1 <= args.max_bytes, 'Query exceeds byte limit')
+    print(encoded)
+
+
+def print_impact_text(rows, changed, args):
+    def label(ref):
+        return f"{ref['repo']}@{ref['commit'][:12]}/{canonical(ref['manifest'])}"
+
+    header = (f"{args.ecosystem or 'npm/cargo'} {args.package} | producer {args.producer or 'any declaration'} | "
+              f"{len(rows)} consumers | {changed} working inputs differ\n"
+              "Unsigned, selected commits only. One shortest chain per manifest. Build and install unverified.\n")
+    footer = 'Incomplete output. Increase limits or narrow selection.\n'
+    lines = []
+    for row in rows[:args.max_results]:
+        target = label(row['source']) if row['source'] else (
+            'lock ' + canonical(row['lockedVersion']) if 'lockedVersion' in row else row['reason'])
+        inherited = f" via {canonical(row['workspace'])}" if 'workspace' in row else ''
+        name = row['name'] if row['name'] == row['packageName'] else row['name'] + '=' + row['packageName']
+        line = f"{row['depth']} {label(row['consumer'])} {canonical(row['scope'])} {name}{inherited} -> {target}\n"
+        if len((header + ''.join(lines) + line + footer).encode()) > args.max_bytes:
+            break
+        lines.append(line)
+    print(header + ''.join(lines) + (footer if len(lines) != len(rows) else ''), end='')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='command', required=True)
@@ -377,10 +447,20 @@ def main():
     query.add_argument('--snapshot', type=Path, required=True)
     query.add_argument('--repo', required=True)
     query.add_argument('--package')
-    query.add_argument('--max-results', type=int, default=8)
-    query.add_argument('--max-bytes', type=int, default=16384)
+    consumers = commands.add_parser('impact', help='Trace consumers in a fresh explicit selection')
+    consumers.add_argument('--root', type=Path, required=True)
+    consumers.add_argument('--spec', type=Path, required=True)
+    consumers.add_argument('--package', required=True, help='Actual package name, including the scope for scoped npm packages')
+    consumers.add_argument('--ecosystem', choices=['npm', 'cargo'])
+    consumers.add_argument('--producer', help='Require a local path to this selected repository for the first hop')
+    consumers.add_argument('--format', choices=['json', 'text'], default='json')
+    for command in (query, consumers):
+        command.add_argument('--max-results', type=int, default=8)
+        command.add_argument('--max-bytes', type=int, default=16384)
     args = parser.parse_args()
     try:
+        if args.command in ('query', 'impact'):
+            require(1 <= args.max_results <= 32 and 1024 <= args.max_bytes <= 65536, 'Query bounds out of range')
         if args.command == 'build':
             value = capture(args.root, args.spec)
             write_snapshot(args.out, value)
@@ -393,25 +473,27 @@ def main():
             status = 'current' if current else 'stale'
             print(json.dumps({'status': status, 'scope': 'selected dependency inputs, worktree bindings and tooling; branch/dirty values are capture-time observations'}))
             return 0 if status == 'current' else 1
+        elif args.command == 'impact':
+            value = capture(args.root, args.spec)
+            rows = impact(value, args.package, args.ecosystem, args.producer)
+            changed = sum(item['committedSha256'] != item['workingSha256']
+                          for repo in value['repositories'] for item in repo['worktree']['inputs'])
+            if args.format == 'text':
+                print_impact_text(rows, changed, args)
+                return 0
+            print_bounded({'trust': value['trust'], 'bindingSha256': value['bindingSha256'],
+                           'package': args.package, 'ecosystem': args.ecosystem, 'producer': args.producer,
+                           'workingInputsDiffer': changed, 'installedVerified': False,
+                           'scope': 'Selected committed manifests only. One shortest declaration chain per consumer. '
+                                    'Names alone do not establish source identity or effective builds.'}, rows, args)
         else:
-            require(1 <= args.max_results <= 32 and 1024 <= args.max_bytes <= 65536, 'Query bounds out of range')
             value = load_snapshot(args.snapshot)
             require(any(r['id'] == args.repo for r in value['repositories']), 'Repository not in snapshot')
             rows = [r for r in value['dependencies'] if r['consumer']['repo'] == args.repo and
                     (not args.package or args.package in [r['name'], r['packageName']])]
-            result = {'trust': 'local-source-unsigned', 'sourceMode': value['sourceMode'], 'snapshotSha256': value['sha256'],
-                      'capturedAt': value['capturedAt'], 'freshness': 'not checked; use verify with explicit root and spec',
-                      'matches': len(rows), 'complete': True, 'results': []}
-            require(len(canonical(result).encode()) <= args.max_bytes - 2, 'Query metadata exceeds byte limit')
-            for row in rows:
-                candidate = {**result, 'results': result['results'] + [row]}
-                if len(result['results']) >= args.max_results or len(canonical(candidate).encode()) > args.max_bytes - 2:
-                    result['complete'] = False
-                    break
-                result['results'].append(row)
-            encoded = canonical(result)
-            require(len(encoded.encode()) + 1 <= args.max_bytes, 'Query exceeds byte limit')
-            print(encoded)
+            print_bounded({'trust': 'local-source-unsigned', 'sourceMode': value['sourceMode'], 'snapshotSha256': value['sha256'],
+                           'capturedAt': value['capturedAt'], 'freshness': 'not checked; use verify with explicit root and spec'},
+                          rows, args)
     except (ValueError, OSError, subprocess.SubprocessError, KeyError, TypeError, RecursionError):
         # Do not echo private paths, URLs, manifest contents or Git stderr.
         print('ecosystem-snapshot: input invalid, changed, unavailable or outside supported bounds', file=sys.stderr)

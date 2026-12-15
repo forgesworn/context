@@ -70,6 +70,11 @@ and installed versions, release-to-source identity, active Cargo cfg/features
 and evaluated Kotlin/Gradle configuration remain unverified. Missing, excluded,
 linked, oversized or malformed metadata is reported. No registry fetch occurs.
 
+For reverse dependencies across projects, run the checkout's
+[consumer lookup](DEPENDENCY-SNAPSHOTS.md#trace-consumers) on explicitly
+selected manifests. Use `repository_graph` in each selected checkout for its
+local source relationships.
+
 The standalone ecosystem viewer and arbitrary cross-repository graph federation
 remain distinct from this single-checkout viewer. A dependency edge grants no
 authority to open another checkout.

@@ -1,15 +1,21 @@
 # Daily use across coding hosts
 
-After installing the shared skill and global MCP entry, enable
-[automatic startup](HOST-STARTUP.md#automatic-host-hooks):
+Choose the smallest useful lookup. Use ordinary search for an exact name or
+a known file. For a package change, [trace consumers](DEPENDENCY-SNAPSHOTS.md#trace-consumers)
+before choosing which checkouts to inspect. Use a [single task connection](GETTING-STARTED.md)
+when you need source blocks, relationship evidence or a handover.
+
+For users who have opted into the shared skill and global MCP entry,
+[automatic startup](HOST-STARTUP.md#automatic-host-hooks) is a separate option.
+Preview each change before applying it.
 
 ```sh
-z1p setup-hooks codex --apply
-z1p setup-hooks claude --apply
-z1p setup-hooks kimi --apply
+z1p setup-hooks codex
+z1p setup-hooks claude
+z1p setup-hooks kimi
 ```
 
-Preview by omitting `--apply`. Codex requires one-time review/trust through
+Add `--apply` for the chosen host. Codex requires one-time review/trust through
 `/hooks`; changed definitions need review again. A stable `--launcher ABS` can
 keep the command fixed across verified runtime upgrades. Keep the same private
 cache and handover directories across hosts when configuring the hooks.

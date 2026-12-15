@@ -303,14 +303,72 @@ def npm_resolution(row, repo, doc, field, documents, global_docs):
     return None
 
 
-def cargo_resolution(row, repo, doc, global_docs):
+def workspace_member(directory, workspace):
+    """Match literal paths and whole-component stars without filesystem globbing."""
+    def matches(field):
+        patterns = workspace.get(field, [])
+        if not isinstance(patterns, list) or len(patterns) > 256:
+            return None
+        parts = directory.split('/')
+        found = False
+        for pattern in patterns:
+            if not text(pattern, 500):
+                return None
+            segments = pattern.split('/')
+            if any(s != '*' and not re.fullmatch(r'[A-Za-z0-9_-][A-Za-z0-9_.-]*', s)
+                   for s in segments):
+                return None
+            if len(parts) == len(segments) and all(a in ('*', b) for a, b in zip(segments, parts)):
+                found = True
+        return found
+    return matches('members') is True and matches('exclude') is False
+
+
+def inherited_cargo(row, repo, doc, documents):
+    """Use only a selected, enclosing, same-repository workspace declaration."""
+    if set(row['requested']) - {'workspace', 'features', 'optional', 'public'}:
+        return None
+    package = doc['data'].get('package')
+    if not isinstance(package, dict) or 'workspace' in package:
+        return None
+    directory = posixpath.dirname(doc['path'])
+    for parent in ancestors(directory):
+        root = documents.get((repo['id'], posixpath.join(parent, 'Cargo.toml')))
+        if root is None or 'workspace' not in root['data']:
+            continue
+        workspace = root['data']['workspace']
+        if not isinstance(workspace, dict):
+            return None
+        if root is not doc and not workspace_member(posixpath.relpath(directory, parent or '.'), workspace):
+            return None
+        deps = workspace.get('dependencies', {})
+        name = row['name']
+        if not isinstance(deps, dict) or name not in deps:
+            return None
+        # Apply the same field and size checks as an ordinary declaration.
+        declarations({'dependencies': {name: deps[name]}}, 'cargo')
+        inherited = deps[name]
+        if isinstance(inherited, dict) and ('workspace' in inherited or inherited.get('optional')):
+            return None
+        row['workspace'] = root['path']
+        row['inherited'] = inherited
+        row['inheritedSha256'] = sha(canonical(inherited))
+        row['evidence'].append(evidence(repo, root))
+        return root
+    return None
+
+
+def cargo_resolution(row, repo, doc, documents, global_docs):
     requested = row['requested']
+    if isinstance(requested, dict) and requested.get('workspace') is True:
+        doc = inherited_cargo(row, repo, doc, documents)
+        if doc is None:
+            return 'workspace-inheritance-unsupported'
+        requested = row['inherited']
     if not isinstance(requested, dict):
         return 'cargo-lock-resolution-unsupported'
     row['packageName'] = requested.get('package', row['name'])
     require(NAME.fullmatch(row['packageName']))
-    if requested.get('workspace') is True:
-        return 'workspace-inheritance-unsupported'
     if 'path' not in requested:
         return 'cargo-lock-resolution-unsupported'
     if any(k in requested for k in ['git', 'registry', 'registry-index', 'branch', 'tag', 'rev']):
@@ -347,7 +405,7 @@ def resolve_dependencies(repositories):
                 if ecosystem == 'npm':
                     row['reason'] = npm_resolution(row, repo, doc, field, documents, global_docs)
                 else:
-                    row['reason'] = cargo_resolution(row, repo, doc, global_docs)
+                    row['reason'] = cargo_resolution(row, repo, doc, documents, global_docs)
                 row['producerCandidates'] = sorted(producers.get((ecosystem, row['packageName']), []), key=canonical)
                 row['evidence'] = sorted({canonical(e): e for e in row['evidence']}.values(), key=canonical)
                 row['requestedSha256'] = sha(canonical(requested))

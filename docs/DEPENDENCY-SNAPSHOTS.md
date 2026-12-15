@@ -60,6 +60,43 @@ not check freshness itself, so verify before reuse. `complete: false` means its
 result or byte budget omitted matches. Checksums detect accidental changes;
 these are unsigned local observations, not proof of an author's authority.
 
+## Trace consumers
+
+Before changing a shared library, ask which selected projects could be affected.
+Use the private selection file above. Include each consuming manifest, the
+workspace manifest for inherited Cargo dependencies and any approved producer
+manifest needed to verify a local path. This command captures fresh committed
+inputs in memory on each run and prints a bounded report without saving a graph.
+
+```sh
+python3 -B scripts/ecosystem_snapshot.py impact \
+  --root /absolute/workspace --spec /private/selection.json \
+  --package signet-protocol --ecosystem npm --format text
+```
+
+The package is the actual name, including its npm scope where applicable.
+Omit `--ecosystem` to search both ecosystems. Depth 1 lists direct declarations,
+including aliases, locked versions and unresolved references. Each subsequent
+depth follows reverse local paths to selected manifests that depend on the
+previous consumers. For example, if an app uses a renderer by path and the
+renderer declares a palette library, the renderer appears at depth 1 and the
+app at depth 2. If the palette checkout was never selected, its link stays
+unresolved. No sibling is opened by following a declaration.
+
+Add `--producer ID` to require a verified local path to that selected repository
+on the first hop. A registry lock or a same-name project cannot satisfy this
+filter. The default JSON output includes full commit IDs and a binding digest.
+Each consumer appears once with one shortest witness. Check the scope of each
+hop, including test and build dependencies, before choosing tests. Alternate
+routes, feature activation and runtime compatibility need separate inspection.
+
+The default limits are 8 consumers and 16 KiB. Raise `--max-results` up to 32
+and `--max-bytes` up to 65536 or narrow the selection if output is incomplete.
+`complete` covers the output budget alone. A zero count does not rule out missing
+manifests, unsupported relationships or consumers outside the selection.
+`workingInputsDiffer` counts selected files whose on-disk hashes differ from the
+committed inputs. Inspect these separately before acting on a work in progress.
+
 ## What each edge means
 
 | Resolution | Evidence | What remains unknown |
@@ -88,8 +125,16 @@ selected. Local tarballs and link chains are unsupported.
 
 Cargo normal, development, build and target-specific declarations are retained,
 including renamed packages, path+version and features. Explicit paths can point
-between selected repositories. Cargo registry/git lock resolution, mixed registry+path sources and workspace
-inheritance are deliberately unresolved. Unknown Cargo dependency keys fail
+between selected repositories. For `workspace = true`, the resolver looks for
+the nearest selected ancestor workspace in the same repository. It checks
+literal members and whole-component stars such as `crates/*` and respects
+exclusions. The workspace package itself can also inherit. Relative paths use
+the workspace directory. Evidence retains both declarations and their hashes.
+Missing roots, unsupported patterns, explicit package workspace overrides and
+unconfirmed membership remain unresolved. No Cargo process runs. Only selected
+manifests are visible, so include any intervening workspace roots.
+Cargo registry/git lock resolution and mixed registry+path sources remain
+unresolved. Unknown Cargo dependency keys fail
 validation; common feature, boolean and source-selector shapes are checked. Gradle, Dart, Python and protocol
 compatibility require separate evidence. This is not a complete dependency
 closure or source-code graph.
