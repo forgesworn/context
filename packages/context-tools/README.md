@@ -58,16 +58,42 @@ records. These read-only tools preserve provenance and edge direction, never
 cross collection boundaries and do not claim that a signed relationship is
 true.
 
+## Trace package consumers
+
+Use Python 3.11+ and Git on a POSIX system for the optional impact commands.
+Keep a private selection file with workspace-relative repository paths and
+repository-relative manifests. For example, save the following in a private
+directory outside the selected repositories.
+
+```json
+{"version":1,"repositories":[
+  {"id":"app","path":"app","manifests":["package.json"],"sources":{"package.json":["src/index.ts"]}},
+  {"id":"lib","path":"lib","manifests":["package.json"]}
+]}
+```
+
+```sh
+encrypted-context impact --root /absolute/workspace --spec /private/selection.json --package my-library --format text
+encrypted-context impact-mcp --root /absolute/workspace --spec /private/selection.json
+```
+
+The first command reports direct and indirect declarations, versions, unresolved
+links, optional lexical imports and suggested checks. The second starts a separate
+stdio server. Call `repository_impact` with `expectedRoot` set to the workspace
+above and `package` set to the actual npm or Cargo name. Restart after changing
+the selection. Each call reads committed inputs. No package is installed and no
+suggested test runs. See the [selection rules and limits](https://github.com/forgesworn/context/blob/main/docs/DEPENDENCY-SNAPSHOTS.md#trace-consumers).
+
 ## Navigate a repository
 
-`encrypted-context navigate /absolute/repository` serves six stdio MCP tools
+`encrypted-context navigate /absolute/repository` serves seven stdio MCP tools
 over an unsigned in-memory index of that root: `repository_status`,
 `repository_refresh`, `repository_explore` (one call for a symbol: declaration,
 references with enclosing declarations, importing files and tests),
 `repository_coverage` (which explored files a draft answer leaves uncited,
 and whether each cited token is quoted exactly),
 `repository_search` (exact identifier or literal lines grouped by file, with
-`pathPrefix`)
+`pathPrefix`), `repository_graph` (derived relationships)
 and `repository_packet` (verbatim ranges or complete TypeScript/JavaScript
 blocks). Search, explore and packet responses are compact text by default and
 JSON with `format: "json"`. See the
@@ -75,7 +101,7 @@ JSON with `format: "json"`. See the
 
 ## Check a repository installation
 
-Version 0.5.0 adds optional `expectedRoot` to all six navigation requests.
+All seven navigation requests accept optional `expectedRoot`.
 Pass the canonical active checkout root to reject a mismatched connection before
 retrieval. Older callers remain compatible when the field is omitted.
 

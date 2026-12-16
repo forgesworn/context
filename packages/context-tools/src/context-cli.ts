@@ -8,6 +8,11 @@ export interface ContextCliOptions {
   configureVault?: (options: ContextVaultOptions) => ContextVaultOptions
 }
 export async function main(options: ContextCliOptions = {}): Promise<void> {
+  if (process.argv[2] === 'impact' || process.argv[2] === 'impact-mcp') {
+    const { runImpactCli } = await import('./impact-cli.js')
+    await runImpactCli(process.argv.slice(3), process.argv[2] === 'impact-mcp')
+    return
+  }
   if (process.argv[2] === 'workflow') {
     const { runWorkflowCli } = await import('./host-workflow-cli.js')
     process.stdout.write(JSON.stringify(await runWorkflowCli(process.argv.slice(3))) + '\n')
@@ -69,6 +74,8 @@ export async function main(options: ContextCliOptions = {}): Promise<void> {
   if (values.help) {
     process.stdout.write((options.name ?? 'encrypted-context') + ' mcp|call <tool> --identity <existing agent hex-key file> --expect-pubkey <agent hex pubkey> --state <encrypted cache> --room <room hex id> [--server <HTTPS origin> ...]\n' +
       (options.name ?? 'encrypted-context') + ' navigate [directory] [--handover-dir <existing private directory>]   (no directory: the Git checkout containing the working directory)\n' +
+      (options.name ?? 'encrypted-context') + ' impact --root ABS --spec ABS --package NAME [--ecosystem npm|cargo] [--producer ID] [--format json|text] [--max-results N] [--max-bytes N]   (Python 3.11+ and Git)\n' +
+      (options.name ?? 'encrypted-context') + ' impact-mcp --root ABS --spec ABS   (separate read-only stdio server for the pinned selection)\n' +
       (options.name ?? 'encrypted-context') + ' session [--handover-base <existing private directory>] [--cache-dir <initialised private directory>]   (any working folder; expectedRoot required on every call)\n' +
       (options.name ?? 'encrypted-context') + ' connect ROOT [--handover-base ABS] [--cache-dir ABS --label HOST --task TEXT [--path REL ...]]   (task-scoped JSON-lines shell connection; newline per request)\n' +
       (options.name ?? 'encrypted-context') + ' setup codex|claude|kimi [--config-dir ABS] [--cache-dir ABS] [--handover-base ABS] [--remove] [--apply]   (preview a managed global instruction section; --apply writes it)\n' +

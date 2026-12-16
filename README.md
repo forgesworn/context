@@ -6,8 +6,17 @@ Local code graphs and bounded evidence for coding agents.
 
 Use a direct search for a known symbol or a small edit. For a change spanning
 projects, [trace the consumers of a package](docs/DEPENDENCY-SNAPSHOTS.md#trace-consumers)
-across explicitly selected npm and Cargo manifests. This checkout command needs
-only Python 3.11+ and Git.
+across explicitly selected npm and Cargo manifests. With the matching tools
+package installed, Python 3.11+ and Git, run this from any directory.
+
+```sh
+encrypted-context impact --root /absolute/workspace --spec /private/selection.json \
+  --package my-library --format text
+```
+
+See which consumers use a lockfile release, refer to local source or need
+further investigation. Add specific source files to the selection for import
+hints. An optional `impact-mcp` process serves just that selection.
 
 For source exploration, run `npm run setup:local` once from a fresh Context
 checkout, then [open one project](docs/GETTING-STARTED.md) with
@@ -132,6 +141,7 @@ npm ci --ignore-scripts
 npm run build
 npm test
 npm run test:packages
+npm run benchmark:impact
 npm run benchmark:tokens:check
 npm run benchmark:tokens:parity
 ```

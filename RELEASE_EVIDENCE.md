@@ -4,6 +4,28 @@ Latest implementation and adoption results are in the
 [dogfood execution ledger](docs/DOGFOOD-EXECUTION.md). The dated snapshots below
 remain historical evidence; internal pilot acceptance is separate from G0–G4.
 
+## 0.38.0 local candidate, 16 December 2026
+
+Working tree based on `82f12ba`, macOS arm64, Node 24.21.0 and Python 3.14.2.
+The candidate adds selected npm workspace resolution, installed
+`encrypted-context impact` and a separate, opt-in `impact-mcp` stdio server.
+The default navigation catalogue still contains seven tools.
+
+- The first parallel `npm run check` failed 27 tools tests during high machine
+  load, including five-second timeouts. `VITEST_MAX_WORKERS=1 npm run check`
+  passed with the original timeouts. This included 36 core, 484 tools and
+  93 ecosystem tests, the other workspace suites and independent tarball
+  installation. The installed impact probe checked CLI and MCP agreement,
+  bounded responses, new commits, wrong roots and changed selections.
+- `npm run benchmark:impact` found all four fixture consumers with no incorrect
+  source attributions. See the [real-project qualification and corrections](docs/DOGFOOD-EXECUTION.md).
+- `npm run benchmark:tokens:check` and `npm run benchmark:tokens:parity` passed
+  unchanged, each with minimum required-source recall of 1. Navigation smoke,
+  the 22 SQLite and postings tests and the 10,000-record postings probe passed.
+
+Local evidence only. Hosted CI, publication, registry installation, real
+coding-client acceptance and whole-task savings remain separate.
+
 ## 0.11.0 project workflows and default context, 2 November 2026
 
 Adds explicit root-confined TS config aliases, namespace value bindings,

@@ -128,6 +128,7 @@ Claude tool use and whole-task monetary savings remain separate open gates.
 See the [adoption goals](FORGESWORN-DOGFOOD-GOALS.md) for acceptance and routing.
 
 For committed dependencies across explicitly selected ecosystem worktrees, use
-the checkout-only [dependency snapshot helper](DEPENDENCY-SNAPSHOTS.md). It
-distinguishes npm lock artifacts from selected local source references and
-verifies source, worktree and tooling freshness before reuse.
+[package impact](DEPENDENCY-SNAPSHOTS.md#trace-consumers). Run `encrypted-context impact`
+for a single question or start `impact-mcp` for repeated queries. Only consider
+local source links when the declared package and selected source agree. Check
+the scope and suggested tests before acting on a registry release.
