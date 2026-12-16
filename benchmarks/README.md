@@ -1,5 +1,50 @@
 # Retrieval benchmarks
 
+## Consumer impact
+
+`npm run benchmark:impact` builds the tools and creates five disposable Git
+projects. The fixed expectations cover one local consumer, its indirect
+development consumer, a separate locked release and an unresolved external
+path. The check compares identity, depth, scope, source attribution, versions
+and selected import and test hints. It fails on a missing or unexpected
+consumer, incorrect attribution or evidence, dirty selected inputs, or an
+incomplete report. It reports elapsed time for one CLI invocation and reply
+bytes. These measurements exclude setup and say nothing about review time,
+model usage or billing.
+
+For a real project, prepare a [private selection](../docs/DEPENDENCY-SNAPSHOTS.md)
+and a separate expectations file from independent inspection of the selected
+commits before invoking the tool. The minimum per-consumer fields are
+`depth`, `scope`, `source` and `resolution`. Key each consumer and local source
+by `repository-id/manifest-path`. Include the full consumer commit in `commit`
+and any additional evidence to check, such as `lockedVersion`, `sourceVersion`,
+`reason`, `references` or `suggestedChecks`. For example, an expected release
+consumer could look like this.
+
+```json
+{
+  "package": "palette",
+  "ecosystem": "npm",
+  "consumers": {
+    "site/package.json": {
+      "depth": 1, "scope": "dependencies", "source": null,
+      "resolution": "locked-artifact", "lockedVersion": "1.3.0"
+    }
+  }
+}
+```
+
+```sh
+npm run benchmark:impact -- --root /absolute/workspace \
+  --spec /private/selection.json --expect /private/expected.json
+```
+
+Repeat with a top-level `producer` ID and only its expected local consumers
+to check attribution independently. An empty `consumers` object requires zero
+matches. Keep the spec, expectations and individual project results private.
+The benchmark prints aggregate counts. A successful run applies only to the
+selected evidence and declared expectations.
+
 ## Small, targeted lookups
 
 Run `npm run benchmark:targeted` to check the overhead of a known-identifier

@@ -45,14 +45,16 @@ matching core version:
 mkdir context-install
 cd context-install
 npm init -y
-npm install --ignore-scripts /absolute/path/to/forgesworn-context-0.37.0.tgz \
-  /absolute/path/to/forgesworn-context-tools-0.37.0.tgz
+npm install --ignore-scripts /absolute/path/to/forgesworn-context-0.38.0.tgz \
+  /absolute/path/to/forgesworn-context-tools-0.38.0.tgz
 ```
 
 For that installation, use
 `context-install/node_modules/@forgesworn/context-tools/bin/encrypted-context.mjs`
-as `CONTEXT_CLI` instead of the source-checkout path below. Accounting and
-snapshot scripts remain source-checkout developer tools.
+as `CONTEXT_CLI` instead of the source-checkout path below. Version 0.38.0
+includes [package impact](DEPENDENCY-SNAPSHOTS.md#trace-consumers). The optional
+`impact` and `impact-mcp` commands also need Python 3.11+ and Git on POSIX.
+Saved dependency snapshots remain checkout tooling.
 
 You need:
 

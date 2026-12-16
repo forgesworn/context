@@ -110,6 +110,11 @@ def package_name(doc, ecosystem):
     return value if text(value, 214) and NAME.fullmatch(value) else None
 
 
+def package_version(data):
+    value = data.get('version')
+    return value if text(value, 128) and re.fullmatch(r'[0-9][A-Za-z0-9.+\-]*', value) else None
+
+
 def indexes(repositories):
     bounded(repositories)
     require(isinstance(repositories, list) and 1 <= len(repositories) <= MAX_REPOSITORIES)
@@ -211,8 +216,70 @@ def set_local(row, path, global_docs):
     if package_name(doc, row['ecosystem']) != row['packageName']:
         return 'local-target-name-mismatch'
     row['source'] = ref(repo, doc)
+    manifest = doc['data'] if row['ecosystem'] == 'npm' else doc['data']['package']
+    if version := package_version(manifest):
+        row['sourceVersion'] = version
     row['resolution'] = 'local-source-reference'
     return None
+
+
+def workspace_version_matches(requested, version):
+    """Conservative subset of npm ranges: stable numeric triples only."""
+    part = r'(?:0|[1-9][0-9]{0,14})'
+    triple = rf'{part}\.{part}\.{part}'
+    if not text(version, 64) or not re.fullmatch(triple, version) or not re.fullmatch(r'[~^]?' + triple, requested):
+        return False
+    actual = tuple(map(int, version.split('.')))
+    minimum = tuple(map(int, requested.lstrip('~^').split('.')))
+    if requested.startswith('~'):
+        return actual >= minimum and actual[:2] == minimum[:2]
+    if requested.startswith('^'):
+        fixed = next((i + 1 for i, component in enumerate(minimum) if component), 3)
+        return actual >= minimum and actual[:fixed] == minimum[:fixed]
+    return actual == minimum
+
+
+def npm_workspace_link(row, repo, doc, documents, global_docs, lock_root, packages, consumer_loc, entry):
+    """Require selected workspace membership and matching committed lock metadata on both sides."""
+    root = documents.get((repo['id'], posixpath.join(lock_root, 'package.json')))
+    if not root or 'workspaces' not in root['data']:
+        return 'unexpected-link-for-nonlocal-declaration'
+    row['evidence'].append(evidence(repo, root))
+    members = root['data']['workspaces']
+    locked_root = packages.get('')
+    if not isinstance(locked_root, dict) or locked_root.get('workspaces') != members:
+        return 'workspace-lock-mismatch'
+    target = entry.get('resolved')
+    if not text(target, 500) or row['name'] != row['packageName']:
+        return 'workspace-link-unsupported'
+    for directory in (consumer_loc, target):
+        if directory != '' and not workspace_member(directory, {'members': members}):
+            return 'workspace-membership-unconfirmed'
+    # Require a canonical lock-relative path. Never follow a link beyond this workspace.
+    try:
+        canonical_path(target)
+    except ValueError:
+        return 'workspace-link-unsupported'
+    path = posixpath.join(lock_root, target, 'package.json')
+    producer = documents.get((repo['id'], path))
+    if producer is None:
+        return 'local-target-not-selected'
+    row['evidence'].append(evidence(repo, producer))
+    for location, selected in ((consumer_loc, doc), (target, producer)):
+        meta = packages.get(location)
+        if not isinstance(meta, dict) or meta.get('link', False) is not False:
+            return 'workspace-lock-mismatch'
+        if meta.get('name', posixpath.basename(location) or None) != selected['data'].get('name'):
+            return 'workspace-lock-mismatch'
+        if meta.get('version') != selected['data'].get('version'):
+            return 'workspace-lock-mismatch'
+    if entry.get('name', row['name']) != row['name'] or package_name(producer, 'npm') != row['name']:
+        return 'local-target-name-mismatch'
+    version = producer['data'].get('version')
+    if entry.get('version', version) != version or not workspace_version_matches(row['requested'], version):
+        return 'workspace-version-unconfirmed'
+    row['workspace'] = root['path']
+    return set_local(row, posixpath.join(repo['path'], path), global_docs)
 
 
 def npm_resolution(row, repo, doc, field, documents, global_docs):
@@ -271,7 +338,7 @@ def npm_resolution(row, repo, doc, field, documents, global_docs):
         return 'no-locked-entry'
     if entry.get('link') is True:
         if not workspace:
-            return 'unexpected-link-for-nonlocal-declaration'
+            return npm_workspace_link(row, repo, doc, documents, global_docs, lock_root, packages, consumer_loc, entry)
         if 'name' in entry and entry['name'] != row['packageName']:
             return 'locked-name-mismatch'
         try:

@@ -3,7 +3,7 @@ import copy
 import hashlib
 import unittest
 
-from scripts.ecosystem_resolution import resolve_dependencies
+from scripts.ecosystem_resolution import resolve_dependencies, workspace_version_matches
 
 
 def _sha40(seed: str) -> str:
@@ -752,6 +752,62 @@ class TestAdversarialContract(unittest.TestCase):
             row = resolve_dependencies([repo])[0]
             self.assertNotIn("PRIVATE", repr(row))
             self.assertEqual(repo, before)
+
+
+class TestNpmImplicitWorkspaces(unittest.TestCase):
+    def test_zero_major_and_unsupported_versions(self):
+        for request, version, expected in [
+                ('^0.2.0', '0.2.8', True), ('^0.2.0', '0.3.0', False),
+                ('^0.0.3', '0.0.4', False), ('~0.0.3', '0.0.9', True),
+                ('^1.2.3', '1.2.2', False), ('^1.0.0', '1.2.0-rc.1', False),
+                ('^1', '1.0.1', False), ('*', '1.0.1', False), ('0.1.0', None, False)]:
+            with self.subTest(request=request, version=version):
+                self.assertEqual(workspace_version_matches(request, version), expected)
+
+    def fixture(self, request="1.2.3", prefix=""):
+        root = {"workspaces": ["packages/*"]}
+        app = {"name": "app", "version": "2.0.0", "dependencies": {"@demo/lib": request}}
+        lib = {"name": "@demo/lib", "version": "1.2.3"}
+        lock = {"lockfileVersion": 3, "packages": {
+            "": copy.deepcopy(root), "packages/app": copy.deepcopy(app), "packages/lib": copy.deepcopy(lib),
+            "node_modules/@demo/lib": {"link": True, "resolved": "packages/lib"}}}
+        return _repo("repo", "repo", _sha40("r"), [
+            _pkg_doc(prefix + path, data) for path, data in [
+                ("package.json", root), ("packages/app/package.json", app),
+                ("packages/lib/package.json", lib), ("package-lock.json", lock)]])
+
+    def test_corroborated_link_and_matching_version(self):
+        for requested in ("1.2.3", "^1.1.0", "~1.2.0"):
+            repo = self.fixture(requested, "js/")
+            row, = resolve_dependencies([repo])
+            self.assertEqual(row["resolution"], "local-source-reference")
+            self.assertEqual(row["source"]["manifest"], "js/packages/lib/package.json")
+            self.assertEqual(row["workspace"], "js/package.json")
+            self.assertEqual(row["sourceVersion"], "1.2.3")
+            self.assertEqual(len(row["evidence"]), 4)
+            self.assertFalse(row["installedVerified"])
+
+    def test_partial_or_inconsistent_identity_never_creates_an_edge(self):
+        for change in ("root", "consumer", "producer", "target", "patterns", "missing", "outside",
+                       "name", "stale", "incompatible", "alias", "range", "link-chain"):
+            with self.subTest(change=change):
+                request = {"incompatible": "^2.0.0", "range": "~1.1.0", "alias": "npm:@demo/lib@1.2.3"}.get(change, "1.2.3")
+                repo = self.fixture(request)
+                root, app, lib, lock = [d["data"] for d in repo["documents"]]
+                entries = lock["packages"]
+                if change == "root": repo["documents"].pop(0)
+                if change == "consumer": entries["packages/app"]["version"] = "0.0.1"
+                if change == "producer": repo["documents"].pop(2)
+                if change == "target": entries["packages/lib"]["version"] = "1.2.4"
+                if change == "patterns": root["workspaces"] = ["packages/lib"]
+                if change == "missing": del entries["packages/lib"]
+                if change == "outside": entries["node_modules/@demo/lib"]["resolved"] = "../other"
+                if change == "name": lib["name"] = "wrong"
+                if change == "stale": entries[""]["workspaces"] = ["apps/*"]
+                if change == "link-chain": entries["packages/lib"]["link"] = True
+                row, = resolve_dependencies([repo])
+                self.assertIsNone(row["source"])
+                self.assertEqual(row["resolution"], "unresolved")
 
 
 class TestReviewRegressions(unittest.TestCase):

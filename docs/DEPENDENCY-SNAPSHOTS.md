@@ -1,10 +1,10 @@
 # Dependency snapshots for ecosystem work
 
-Use the original checkout helper to answer which package artifact a committed
-npm lock records, or which explicitly selected local manifest a dependency path
-references. It produces a dependency graph and bounded query results. Python
-3.11+ and Git are required; it has no third-party Python dependencies. It is not
-part of the published npm runtime or the MCP tool catalogue.
+Use a [consumer trace](#trace-consumers) to see which projects may need testing
+when a package changes. Use a saved snapshot for repeatable queries against one
+capture. Both use the same local resolver and require Git and Python 3.11+ on
+POSIX, with no third-party Python packages. The 0.38.0 tools package includes
+consumer tracing. Snapshot build, verify and query remain checkout commands.
 
 ## Select, capture, verify, query
 
@@ -64,17 +64,19 @@ these are unsigned local observations, not proof of an author's authority.
 
 Before changing a shared library, ask which selected projects could be affected.
 Use the private selection file above. Include each consuming manifest, the
-workspace manifest for inherited Cargo dependencies and any approved producer
+workspace manifest for npm or inherited Cargo dependencies and any approved producer
 manifest needed to verify a local path. This command captures fresh committed
 inputs in memory on each run and prints a bounded report without saving a graph.
 
 ```sh
-python3 -B scripts/ecosystem_snapshot.py impact \
+encrypted-context impact \
   --root /absolute/workspace --spec /private/selection.json \
   --package signet-protocol --ecosystem npm --format text
 ```
 
-The package is the actual name, including its npm scope where applicable.
+From a built checkout, replace `encrypted-context impact` with
+`npm run --silent impact --`. The original `python3 -B scripts/ecosystem_snapshot.py impact`
+also works without Node. The package is the actual name, including its npm scope where applicable.
 Omit `--ecosystem` to search both ecosystems. Depth 1 lists direct declarations,
 including aliases, locked versions and unresolved references. Each subsequent
 depth follows reverse local paths to selected manifests that depend on the
@@ -83,7 +85,7 @@ renderer declares a palette library, the renderer appears at depth 1 and the
 app at depth 2. If the palette checkout was never selected, its link stays
 unresolved. No sibling is opened by following a declaration.
 
-Add `--producer ID` to require a verified local path to that selected repository
+Add `--producer ID` to require a verified local reference to that selected repository
 on the first hop. A registry lock or a same-name project cannot satisfy this
 filter. The default JSON output includes full commit IDs and a binding digest.
 Each consumer appears once with one shortest witness. Check the scope of each
@@ -96,6 +98,64 @@ and `--max-bytes` up to 65536 or narrow the selection if output is incomplete.
 manifests, unsupported relationships or consumers outside the selection.
 `workingInputsDiffer` counts selected files whose on-disk hashes differ from the
 committed inputs. Inspect these separately before acting on a work in progress.
+
+Read `requestedVersion` as a simple declared constraint, `lockedVersion` as an
+npm lock observation and `sourceVersion` as the selected local manifest's version.
+For a registry or unresolved declaration, `nameMatchesOnly` can show up to three
+selected candidates and their versions for comparison. These never add graph
+edges. The report does not establish which bytes a build used.
+
+### Select source references and checks
+
+Optionally add a `sources` map to a repository entry. Keys must be selected
+manifests. Each value lists explicit repository-relative paths beneath the
+nearest selected manifest of that type. For example, use this entry for an npm
+workspace with a library and a consuming application.
+
+```json
+{
+  "id": "site",
+  "path": "site",
+  "manifests": ["package.json", "packages/lib/package.json", "packages/app/package.json"],
+  "sources": {"packages/app/package.json": ["packages/app/src/index.ts", "packages/app/test/index.test.ts"]}
+}
+```
+
+Impact reads those files at the same commit as their manifest. The selected
+hashes also participate in freshness checks. Without `sources`, there is no
+import scan. The optional `imports` field contains lexical hints for common
+JS/TS imports, re-exports, require calls and Rust use statements. Each match
+names a file, line and up to 12 imported names. Check `moreSymbols` and
+`moreReferences` for omissions beyond those names and eight references per
+consumer. Comments, strings, macros, dynamic imports and unusual syntax can
+produce false positives or misses. Verify hits before editing. Import matches
+do not change dependency resolution or establish call sites.
+
+`suggestedChecks` lists `npm test` and `npm run typecheck` where declared,
+or `cargo test` for a Cargo package. Review the project and run appropriate
+checks from the manifest directory yourself. Impact never executes or prints
+script bodies.
+
+### Opt into the impact MCP server
+
+```sh
+encrypted-context impact-mcp --root /absolute/workspace --spec /private/selection.json
+```
+
+This independent stdio server exposes only `repository_impact`. The seven
+standard navigation tools and signed collection servers are unchanged. Pass
+the exact configured workspace path on every call.
+
+```json
+{"expectedRoot":"/absolute/workspace","package":"signet-protocol","ecosystem":"npm","format":"text","maxResults":8,"maxBytes":16384}
+```
+
+Use `producer` to restrict the first hop. Text is the MCP default, JSON the CLI
+default. A call captures current committed inputs. The selection file contents,
+workspace and worktree identities are pinned at startup. Restart to select a new
+set of repositories. A client cannot supply another spec or request additional
+files. Keep the spec private and under your control. Results can reveal selected
+paths, identifiers, commits and dependency relationships to your coding client.
 
 ## What each edge means
 
@@ -118,8 +178,14 @@ The closest ancestor npm lock takes precedence, with shrinkwrap preferred over
 package-lock in the same directory. Missing, stale or unsupported preferred
 locks do not fall back to a more convenient lock. Dependency occurrences are
 looked up from the consumer directory towards the lock root, without using
-sibling installations. A link recorded against a nonlocal, non-workspace request
-stays unresolved; auto-workspace inference is outside this first version. Explicit local paths are normalised relative to the
+sibling installations. For an ordinary npm version request, a lock link can
+resolve locally only when the selected workspace root and lock agree on the
+member list, both endpoints are selected members (or the root consumer),
+and the package names, versions and canonical lock target agree. Supported
+patterns are literal paths and whole-component stars. Supported implicit
+workspace requests are stable numeric triples, optionally prefixed by `^` or
+`~`. Unsupported ranges and missing evidence stay unresolved.
+Explicit local paths are normalised relative to the
 consumer manifest (lock links relative to the lock root); their targets must be
 selected. Local tarballs and link chains are unsupported.
 
@@ -139,7 +205,8 @@ validation; common feature, boolean and source-selector shapes are checked. Grad
 compatibility require separate evidence. This is not a complete dependency
 closure or source-code graph.
 
-Selections are bounded to 32 nonoverlapping repository roots and 64 manifests.
+Selections are bounded to 32 nonoverlapping repository roots, 64 manifests,
+64 explicit sources and 192 input paths including potential ancestor locks.
 The resolver accepts at most 128 documents and 4,096 declaration rows. Selected
 ancestor locks count towards the document limit. Each file is limited to 4 MiB;
 committed inputs and each working-input read pass are limited to 16 MiB. Reports
@@ -161,6 +228,7 @@ portable team attestation or an automatic shared graph.
 
 ## Validation and next use
 
+Run `npm run benchmark:impact` for the [multi-project check](../benchmarks/README.md#consumer-impact).
 Run `npm run test:ecosystem` for dependency and filesystem boundary tests. They
 also run under `npm run check` with the repository's pinned Node version. The
 helper starts in a new process each invocation; it does not change the shared

@@ -14,6 +14,7 @@ import sys
 import tempfile
 import tomllib
 
+import ecosystem_references
 import ecosystem_resolution
 from ecosystem_resolution import resolve_dependencies, bounded, redact
 
@@ -159,6 +160,7 @@ def admin_identity(root):
 def tooling_identity():
     return {'contract': 'dependency-snapshot-v1', 'sha256': digest([
         digest(read_regular(Path(__file__).resolve())),
+        digest(read_regular(Path(ecosystem_references.__file__).resolve())),
         digest(read_regular(Path(ecosystem_resolution.__file__).resolve()))])}
 
 
@@ -199,9 +201,9 @@ def read_spec(path):
     repos = spec['repositories']
     require(isinstance(repos, list) and 1 <= len(repos) <= 32, 'Select 1 to 32 repositories')
     ids, paths = set(), set()
-    count = 0
+    count = source_count = 0
     for r in repos:
-        require(isinstance(r, dict) and {'id', 'path', 'manifests'} <= set(r) <= {'id', 'path', 'manifests', 'repository'}, 'Invalid repository selection')
+        require(isinstance(r, dict) and {'id', 'path', 'manifests'} <= set(r) <= {'id', 'path', 'manifests', 'repository', 'sources'}, 'Invalid repository selection')
         require(isinstance(r['id'], str) and re.fullmatch(r'[a-z0-9][a-z0-9._-]{0,63}', r['id']), 'Invalid repository id')
         path_parts(r['path'])
         require(r['id'] not in ids and r['path'] not in paths, 'Duplicate repository selection')
@@ -213,10 +215,25 @@ def read_spec(path):
         for m in manifests:
             path_parts(m)
             require(PurePosixPath(m).name in {'package.json', 'Cargo.toml'}, 'Only package.json and Cargo.toml may be selected')
+        sources = r.get('sources', {})
+        require(isinstance(sources, dict) and sources.keys() <= set(manifests), 'Sources need a selected manifest')
+        seen = set()
+        for m, files in sources.items():
+            require(isinstance(files, list) and files, 'Select explicit source files')
+            extensions = ('.rs',) if m.endswith('Cargo.toml') else ('.js', '.jsx', '.ts', '.tsx', '.mjs', '.cjs', '.mts', '.cts')
+            for path in files:
+                path_parts(path)
+                require(path not in seen and path.endswith(extensions), 'Duplicate or unsupported source')
+                parents = [p for p in manifests if p.endswith(PurePosixPath(m).name)
+                           and PurePosixPath(p).parent in PurePosixPath(path).parents]
+                require(parents and max(parents, key=len) == m, 'Source must belong to its nearest selected manifest')
+                seen.add(path)
+        source_count += len(seen)
         count += len(manifests)
         label = r.get('repository', r['id'])
         require(isinstance(label, str) and 0 < len(label) <= 200 and not re.search(r'[\x00-\x1f\x7f]', label), 'Invalid repository identity label')
     require(count <= 64, 'At most 64 selected manifests')
+    require(source_count <= 64, 'At most 64 selected source files')
     return spec, digest(raw)
 
 
@@ -249,11 +266,28 @@ def make_graph(repositories, rows):
     return {'nodes': sorted(nodes.values(), key=lambda n: n['id']), 'edges': edges}
 
 
-def capture(root, spec_path):
+def selection_pin(root, spec_path, expected=None, selection=None):
+    """Pin an MCP process to the operator's selection, allowing new commits."""
+    require(root.is_absolute() and spec_path.is_absolute(), 'Absolute paths required')
+    spec, spec_hash = selection if selection is not None else read_spec(spec_path)
+    prefix = digest([spec_hash, str(root.resolve(strict=True)), identity(root)])
+    require(expected is None or expected.startswith(prefix), 'Selection changed')
+    worktrees = []
+    for entry in spec['repositories']:
+        repo = selected_path(root, entry['path'])
+        worktrees.append([identity(repo), admin_identity(repo)])
+    pin = prefix + digest(worktrees)
+    require(expected is None or expected == pin, 'Selected worktree changed')
+    return pin
+
+
+def capture(root, spec_path, *, expected_selection=None, impact_inputs=None):
     require(root.is_absolute() and spec_path.is_absolute(), 'Root and selection file must be absolute paths')
     workspace_identity = identity(root)
     root = root.resolve(strict=True)
     spec, spec_hash = read_spec(spec_path)
+    if expected_selection is not None:
+        selection_pin(root, spec_path, expected_selection, (spec, spec_hash))
     tooling = tooling_identity()
     repositories = []
     total = 0
@@ -269,7 +303,8 @@ def capture(root, spec_path):
         branch = git(repo_root, 'rev-parse', '--abbrev-ref', 'HEAD', limit=4096).decode().strip()
         dirty = bool(git(repo_root, 'status', '--porcelain=v1', '--untracked-files=no', limit=1024 * 1024))
         selected = set(entry['manifests'])
-        paths = set(selected)
+        sources = {path: manifest for manifest, files in entry.get('sources', {}).items() for path in files}
+        paths = selected | sources.keys()
         for manifest in selected:
             if not manifest.endswith('package.json'):
                 continue
@@ -283,14 +318,25 @@ def capture(root, spec_path):
         documents, observations = [], []
         for path in sorted(paths):
             count += 1
-            raw = committed_file(repo_root, commit, path, optional=path not in selected)
+            raw = committed_file(repo_root, commit, path, optional=path not in selected and path not in sources)
             live_hash = working_hash(repo_root, path, working_budget)
             observations.append({'path': path, 'committedSha256': digest(raw) if raw is not None else None, 'workingSha256': live_hash})
             if raw is None:
                 continue
             total += len(raw)
             require(total <= MAX_TOTAL, 'Aggregate committed input exceeds limit')
-            documents.append({'path': path, 'sha256': digest(raw), 'bytes': len(raw), 'data': parse_document(path, raw)})
+            if path in sources:
+                if impact_inputs is not None:
+                    files = impact_inputs[(entry['id'], sources[path])]
+                    files['sources'][path] = raw.decode('utf-8')
+                continue
+            data = parse_document(path, raw)
+            if impact_inputs is not None and path in selected:
+                info = impact_inputs[(entry['id'], path)]
+                info['checks'] = ecosystem_references.checks(path, data)
+                package = data.get('package') if path.endswith('Cargo.toml') else data
+                info['version'] = ecosystem_resolution.package_version(package) if isinstance(package, dict) else None
+            documents.append({'path': path, 'sha256': digest(raw), 'bytes': len(raw), 'data': data})
         require(identity(repo_root) == repo_identity and head(repo_root) == commit, 'Worktree changed during capture')
         repositories.append({'id': entry['id'], 'repository': entry.get('repository', entry['id']), 'path': entry['path'],
                              'commit': commit, 'branchAtCapture': branch, 'documents': documents,
@@ -298,6 +344,8 @@ def capture(root, spec_path):
                                           'gitAdminIdentity': admin,
                                           'untracked': 'not generally inventoried; selected inputs inspected', 'inputs': observations}})
     require(identity(root) == workspace_identity and read_spec(spec_path)[1] == spec_hash, 'Selection changed during capture')
+    if expected_selection is not None:
+        selection_pin(root, spec_path, expected_selection)
     # Check every root again after the entire capture, not just its own scan.
     for repo in repositories:
         repo_root = selected_path(root, repo['path'])
@@ -366,7 +414,7 @@ def write_snapshot(path, value):
         raise
 
 
-def impact(value, package, ecosystem=None, producer=None):
+def impact(value, package, ecosystem=None, producer=None, inputs=None):
     """Trace a shortest witness per consuming manifest in a freshly captured selection."""
     require(ecosystem_resolution.NAME.fullmatch(package) and len(package) <= 214, 'Invalid package')
     if producer is not None:
@@ -392,9 +440,27 @@ def impact(value, package, ecosystem=None, producer=None):
             continue
         seen.add(key)
         item = {k: row[k] for k in ('consumer', 'name', 'packageName', 'scope', 'ecosystem',
-                                    'source', 'resolution', 'reason', 'workspace') if k in row}
+                                    'source', 'resolution', 'reason', 'workspace', 'sourceVersion') if k in row}
+        requested = row.get('inherited', row['requested'])
+        if isinstance(requested, dict):
+            requested = requested.get('version')
+        if isinstance(requested, str) and re.fullmatch(r'[~^<>=*0-9][0-9.xX*|^~<>=, +\-]{0,63}', requested):
+            item['requestedVersion'] = requested
         if row['resolution'] == 'locked-artifact':
             item['lockedVersion'] = row['locked']['version']
+        if inputs is not None:
+            item['suggestedChecks'] = inputs[key]['checks']
+            if not row['source'] and row['producerCandidates']:
+                # A matching package name gives a comparison point, never a traversal edge.
+                item['nameMatchesOnly'] = [
+                    {**candidate, 'version': inputs[(candidate['repo'], candidate['manifest'])]['version']}
+                    for candidate in row['producerCandidates'][:3]]
+                item['moreNameMatches'] = len(row['producerCandidates']) > 3
+            files = inputs[key]['sources']
+            if files:
+                refs, omitted = ecosystem_references.references(files, row['name'], row['ecosystem'])
+                item['imports'] = {'method': 'lexical', 'filesChecked': len(files),
+                                   'references': refs, 'moreReferences': omitted}
         results.append(dict(item, depth=depth))
         pending.extend((parent, depth + 1) for parent in reverse[key])
     return results
@@ -419,8 +485,9 @@ def print_impact_text(rows, changed, args):
         return f"{ref['repo']}@{ref['commit'][:12]}/{canonical(ref['manifest'])}"
 
     header = (f"{args.ecosystem or 'npm/cargo'} {args.package} | producer {args.producer or 'any declaration'} | "
-              f"{len(rows)} consumers | {changed} working inputs differ\n"
-              "Unsigned, selected commits only. One shortest chain per manifest. Build and install unverified.\n")
+              f"consumers {len(rows)} | working inputs changed {changed}\n"
+              "Unsigned, selected commits only. One shortest chain per manifest. Build and install unverified.\n"
+              "Imports are lexical hints. Review suggested checks in each manifest directory before running.\n")
     footer = 'Incomplete output. Increase limits or narrow selection.\n'
     lines = []
     for row in rows[:args.max_results]:
@@ -428,7 +495,24 @@ def print_impact_text(rows, changed, args):
             'lock ' + canonical(row['lockedVersion']) if 'lockedVersion' in row else row['reason'])
         inherited = f" via {canonical(row['workspace'])}" if 'workspace' in row else ''
         name = row['name'] if row['name'] == row['packageName'] else row['name'] + '=' + row['packageName']
-        line = f"{row['depth']} {label(row['consumer'])} {canonical(row['scope'])} {name}{inherited} -> {target}\n"
+        version = ' ' + canonical(row['requestedVersion']) if 'requestedVersion' in row else ''
+        if 'sourceVersion' in row:
+            target += ' version ' + canonical(row['sourceVersion'])
+        line = f"{row['depth']} {label(row['consumer'])} {canonical(row['scope'])} {name}{version}{inherited} -> {target}\n"
+        for candidate in row.get('nameMatchesOnly', []):
+            line += f"  Name match only: {label(candidate)} {canonical(candidate['version'])}\n"
+        if row.get('moreNameMatches'):
+            line += '  More name matches omitted.\n'
+        if row.get('suggestedChecks'):
+            line += '  Suggested checks: ' + ', '.join(row['suggestedChecks']) + '\n'
+        if 'imports' in row:
+            hints = row['imports']
+            line += f"  Lexical imports in {hints['filesChecked']} selected files"
+            line += ' (more omitted)' if hints['moreReferences'] else ''
+            line += ':\n' if hints['references'] else ': none found\n'
+            for ref in hints['references']:
+                line += f"    {canonical(ref['path'])}:{ref['line']} " + ', '.join(ref['symbols'])
+                line += ' ...\n' if ref['moreSymbols'] else '\n'
         if len((header + ''.join(lines) + line + footer).encode()) > args.max_bytes:
             break
         lines.append(line)
@@ -448,8 +532,11 @@ def main():
     query.add_argument('--repo', required=True)
     query.add_argument('--package')
     consumers = commands.add_parser('impact', help='Trace consumers in a fresh explicit selection')
-    consumers.add_argument('--root', type=Path, required=True)
-    consumers.add_argument('--spec', type=Path, required=True)
+    bind = commands.add_parser('bind', help='Pin the selection for an impact MCP session')
+    for command in (consumers, bind):
+        command.add_argument('--root', type=Path, required=True)
+        command.add_argument('--spec', type=Path, required=True)
+    consumers.add_argument('--expect-selection')
     consumers.add_argument('--package', required=True, help='Actual package name, including the scope for scoped npm packages')
     consumers.add_argument('--ecosystem', choices=['npm', 'cargo'])
     consumers.add_argument('--producer', help='Require a local path to this selected repository for the first hop')
@@ -473,9 +560,12 @@ def main():
             status = 'current' if current else 'stale'
             print(json.dumps({'status': status, 'scope': 'selected dependency inputs, worktree bindings and tooling; branch/dirty values are capture-time observations'}))
             return 0 if status == 'current' else 1
+        elif args.command == 'bind':
+            print(selection_pin(args.root, args.spec))
         elif args.command == 'impact':
-            value = capture(args.root, args.spec)
-            rows = impact(value, args.package, args.ecosystem, args.producer)
+            inputs = defaultdict(lambda: {'checks': [], 'sources': {}})
+            value = capture(args.root, args.spec, expected_selection=args.expect_selection, impact_inputs=inputs)
+            rows = impact(value, args.package, args.ecosystem, args.producer, inputs)
             changed = sum(item['committedSha256'] != item['workingSha256']
                           for repo in value['repositories'] for item in repo['worktree']['inputs'])
             if args.format == 'text':
@@ -484,7 +574,8 @@ def main():
             print_bounded({'trust': value['trust'], 'bindingSha256': value['bindingSha256'],
                            'package': args.package, 'ecosystem': args.ecosystem, 'producer': args.producer,
                            'workingInputsDiffer': changed, 'installedVerified': False,
-                           'scope': 'Selected committed manifests only. One shortest declaration chain per consumer. '
+                           'scope': 'Selected commits only. One shortest declaration chain per consumer. '
+                                    'Lexical imports are hints. Suggested checks are unexecuted, relative to the manifest. '
                                     'Names alone do not establish source identity or effective builds.'}, rows, args)
         else:
             value = load_snapshot(args.snapshot)

@@ -167,6 +167,14 @@ pairs. The three OS0 tasks are ordinary use, not controlled baseline arms.
 
 ## Dependencies and immediate handoffs
 
+The 0.38.0 [impact workflow](DEPENDENCY-SNAPSHOTS.md#trace-consumers) adds an
+installed CLI command and a separately selected stdio server. The
+[consumer benchmark](../benchmarks/README.md#consumer-impact) checks a fixed
+list of expected consumers and source attributions offline. The next useful
+trial is a prospective package change with independent review of the chosen
+tests, missed consumers, errors and whole-task usage. Keep OS1 client
+qualification and OS2 cost comparisons separate.
+
 OS0 was accepted on ordinary use. For the next OS1 and OS2 work, keep
 integration opt-in and focus on changes that span projects. Pause expansion
 of the task console while measuring this workflow. A single checkout can use

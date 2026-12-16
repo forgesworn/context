@@ -12,6 +12,22 @@ import ecosystem_snapshot as snapshot
 
 
 class ImpactTests(unittest.TestCase):
+    def test_import_hints_ignore_comments_templates_and_unrelated_exports(self):
+        files = {'source.ts': """export function other() {}
+import { tint } from 'palette'
+/*
+import { fake } from "palette"
+*/
+const example = `
+import { fake } from 'palette'
+`
+const pal = require('palette')
+const { fade: f } = require('palette')
+"""}
+        refs, more = snapshot.ecosystem_references.references(files, 'palette', 'npm')
+        self.assertFalse(more)
+        self.assertEqual([(r['line'], r['symbols']) for r in refs], [(2, ['tint']), (9, ['*']), (10, ['fade'])])
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -121,6 +137,8 @@ view.workspace=true
         self.repo('paint', {'package.json': '{"name":"palette"}'})
         output = self.run_cli('--package', 'palette')
         self.assertEqual(output['results'][0]['lockedVersion'], '1.0.0')
+        self.assertEqual(output['results'][0]['nameMatchesOnly'][0]['repo'], 'paint')
+        self.assertIsNone(output['results'][0]['source'])
         self.assertEqual(self.run_cli('--package', 'palette', '--producer', 'paint')['matches'], 0)
 
     def test_cycle_and_ecosystem_filter(self):
@@ -130,3 +148,52 @@ view.workspace=true
         result = self.run_cli('--package', 'b', '--ecosystem', 'npm')
         self.assertEqual([item['depth'] for item in result['results']], [1, 2])
         self.assertEqual(self.run_cli('--package', 'b', '--ecosystem', 'cargo')['matches'], 1)
+
+    def test_import_hints_only_from_selected_commits_and_known_check_names(self):
+        self.repo('sdk', {
+            'package.json': json.dumps({'dependencies': {'pal': 'npm:palette@^1.0.0'},
+                                        'scripts': {'test': 'PRIVATE', 'typecheck': 'PRIVATE'}}),
+            'src/index.ts': """// import { fake } from 'pal'
+import {
+  colour as alias, type Tint
+} from "pal/tools"
+export { other } from 'pal'
+const unrelated = require('pal-extra')
+""",
+            'src/ignored.ts': "import { otherPrivate } from 'pal'"})
+        self.spec['repositories'][0]['sources'] = {'package.json': ['src/index.ts']}
+        self.selection.write_text(json.dumps(self.spec))
+        (self.root / 'sdk/src/index.ts').write_text("import { dirty } from 'pal'")
+        result = self.run_cli('--package', 'palette')
+        self.assertEqual(result['workingInputsDiffer'], 1)
+        row, = result['results']
+        self.assertEqual(row['suggestedChecks'], ['npm test', 'npm run typecheck'])
+        self.assertNotIn('PRIVATE', repr(result))
+        self.assertEqual(row['imports']['filesChecked'], 1)
+        refs = row['imports']['references']
+        self.assertEqual([(ref['line'], ref['symbols']) for ref in refs], [(2, ['colour', 'Tint']), (5, ['other'])])
+        text = self.run_cli('--package', 'palette', '--format', 'text')
+        self.assertIn('"src/index.ts":2 colour, Tint', text)
+        self.assertIn('npm test', text)
+
+    def test_selected_rust_reference_bounds_and_renamed_crate(self):
+        self.repo('sdk', {'Cargo.toml': '[package]\nname="sdk"\n[dependencies]\nmy-lib={package="palette",version="1"}',
+                          'src/lib.rs': 'use my_lib::{colour, Tint as T};\n' * 10})
+        self.spec['repositories'][0]['sources'] = {'Cargo.toml': ['src/lib.rs']}
+        self.selection.write_text(json.dumps(self.spec))
+        row, = self.run_cli('--package', 'palette')['results']
+        self.assertEqual(row['suggestedChecks'], ['cargo test'])
+        self.assertEqual(row['requestedVersion'], '1')
+        self.assertEqual(row['imports']['references'][0]['symbols'], ['colour', 'Tint'])
+        self.assertTrue(row['imports']['moreReferences'])
+        self.assertEqual(len(row['imports']['references']), 8)
+
+    def test_source_selection_requires_explicit_files_within_manifest(self):
+        self.repo('sdk', {'package.json': '{}', 'lib/package.json': '{}', 'lib/a.ts': 'export {}'})
+        for files in [{'package.json': ['lib/a.ts']}, {'lib/package.json': ['../other.ts']},
+                      {'package.json': ['.env']}, {'unselected/package.json': ['a.ts']},
+                      {'lib/package.json': ['lib/a.ts'] * 2}]:
+            self.spec['repositories'][0]['sources'] = files
+            self.selection.write_text(json.dumps(self.spec))
+            with self.subTest(files=files), self.assertRaises(ValueError):
+                snapshot.read_spec(self.selection)

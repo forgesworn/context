@@ -1,7 +1,33 @@
 # ForgeSworn dogfood execution ledger
 
-21 September 2026. This records implementation and acceptance separately from
-the [goal definitions](FORGESWORN-DOGFOOD-GOALS.md).
+Started 21 September 2026. This records implementation and acceptance separately
+from the [goal definitions](FORGESWORN-DOGFOOD-GOALS.md).
+
+## 16 December 2026 — selected package impact, local 0.38.0 candidate
+
+The 0.37.0 checkout at `82f12ba` reported its own tools-to-core npm workspace
+link as unresolved. Its new resolver regression failed first, then passed
+with the selected root, both package manifests and the corroborating lock.
+A local trace identified both expected imports in two selected source files.
+It kept the committed 0.37.0 version and reported the changed working inputs
+separately while preparing 0.38.0.
+
+The [consumer benchmark](../benchmarks/README.md#consumer-impact) found all
+four expected consumers across five temporary projects, with no unexpected
+matches, incorrect source links or mismatched evidence. A separate owner-selected
+two-repository check covered four npm manifests and two source files. The first
+manual expectation put the declaration in the wrong scope. Independent inspection
+of the manifest and lock confirmed a development dependency. After correcting
+the expectation, the trace matched its locked release, kept a different
+same-name checkout version separate and returned zero consumers when restricted
+to that local producer. A comment mentioning the package produced no import.
+An additional fixture exposed false lexical matches after an unrelated export
+and inside a block comment. Both were corrected and the checks repeated.
+
+These results describe selected committed evidence. The real-project check
+was exploratory and its expectation was corrected during qualification. It
+cannot establish exhaustive recall, installed versions, runtime usage,
+human review savings or cost per accepted change. No provider comparison ran.
 
 ## 2 November 2026 — project workflows and default context, 0.11.0
 

@@ -73,6 +73,12 @@ export const view = await vault.create({ title: 'Independent consumer', scope: '
     assert.equal(readFileSync(join(toolsConsumer, 'node_modules/@forgesworn/context-tools/dist/skill', resource), 'utf8'), readFileSync(join(checkout, 'skill', resource), 'utf8'))
   }
   const cli = join(toolsConsumer, 'node_modules/@forgesworn/context-tools/bin/encrypted-context.mjs')
+  for (const name of ['ecosystem_snapshot.py', 'ecosystem_resolution.py', 'ecosystem_references.py']) {
+    assert.deepEqual(readFileSync(join(toolsConsumer, 'node_modules/@forgesworn/context-tools/dist/impact', name)),
+      readFileSync(join(checkout, 'scripts', name)))
+  }
+  writeFileSync(join(toolsConsumer, 'impact-probe.mjs'), readFileSync(join(checkout, 'test/impact-package-probe.mjs')))
+  execFileSync(process.execPath, ['impact-probe.mjs', cli], { cwd: toolsConsumer, stdio: 'inherit', timeout: 120000 })
   writeFileSync(join(toolsConsumer, 'workspace-probe.mjs'), readFileSync(join(checkout, 'test/workspace-package-probe.mjs')))
   writeFileSync(join(toolsConsumer, 'dashboard-package-probe.mjs'), readFileSync(join(checkout, 'test/dashboard-package-probe.mjs')))
   writeFileSync(join(toolsConsumer, 'agent-console-fixture.mjs'), readFileSync(join(checkout, 'test/agent-console-fixture.mjs')))
