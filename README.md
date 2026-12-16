@@ -1,12 +1,19 @@
 # Z1P Core
 
-[Use Z1P in every coding session](docs/GLOBAL-SESSIONS.md): one global MCP entry
-for Codex, Claude and Kimi, with host-verified packets for direct Ollama workers.
-Every request explicitly selects a checkout; source stays local to the tools.
-
 Local code graphs and bounded evidence for coding agents.
 
 **Needs:** Node.js 24+. Runs on your machine: no hosted service, no account, no money, no Nostr, no Lightning.
+
+Use a direct search for a known symbol or a small edit. For a change spanning
+projects, [trace the consumers of a package](docs/DEPENDENCY-SNAPSHOTS.md#trace-consumers)
+across explicitly selected npm and Cargo manifests. This checkout command needs
+only Python 3.11+ and Git.
+
+For source exploration, run `npm run setup:local` once from a fresh Context
+checkout, then [open one project](docs/GETTING-STARTED.md) with
+`npm run --silent connect -- /absolute/path/to/your-project`.
+This leaves host settings alone. [Global MCP setup](docs/GLOBAL-SESSIONS.md)
+and startup hooks are optional.
 
 [Local graph viewer](docs/LOCAL-GRAPH.md): export a private offline source graph,
 follow static relationships and inspect exact evidence. Rust/Kotlin syntax spans

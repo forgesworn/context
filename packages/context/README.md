@@ -9,13 +9,8 @@ This compatibility package is maintained in the public Z1P Core repository
 alongside its CLI/MCP adapter. Its established package, API and protocol names
 remain unchanged during the product rebrand. It has its own manifest, exports,
 build and distributable tarball.
-The matching 0.3.2 packages are distributed as GitHub release tarballs; see the
-[installation guide](../../docs/GETTING-STARTED.md). npm publication is pending.
-Once the matching version is published, install with:
-
-```sh
-npm install @forgesworn/context@0.3.2
-```
+Use matching core and tools archives from the same [GitHub release](https://github.com/forgesworn/context/releases).
+Verify both with `SHA256SUMS` and follow the [installation guide](../../docs/GETTING-STARTED.md).
 
 From a source checkout, use `npm ci --ignore-scripts`,
 `npm run build:context`, then `npm pack --workspace @forgesworn/context`.

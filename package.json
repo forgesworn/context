@@ -11,12 +11,15 @@
     "packages/context-tools"
   ],
   "scripts": {
+    "setup:local": "npm ci --ignore-scripts --no-audit --no-fund && npm run build",
+    "connect": "node packages/context-tools/bin/encrypted-context.mjs connect",
     "build": "npm run build --workspace @forgesworn/context && npm run build --workspace @forgesworn/context-tools",
     "build:context": "npm run build",
     "benchmark:tokens": "npm run build && node benchmarks/token-reduction.mjs",
     "benchmark:tokens:check": "npm run build && node benchmarks/token-reduction.mjs --check",
     "benchmark:tokens:parity": "npm run build && node benchmarks/source-navigation.mjs --check",
     "benchmark:navigation": "npm run build && node benchmarks/source-navigation.mjs",
+    "benchmark:targeted": "npm run build && node benchmarks/targeted-retrieval.mjs",
     "test": "npm run test --workspace @forgesworn/context && npm run test --workspace @forgesworn/context-tools && npm run test:worker-packets && npm run test:task-costs && npm run test:ecosystem && npm run test:daily-usage && npm run test:benchmark-corpus",
     "test:benchmark-corpus": "node --test benchmarks/collection-corpus.test.mjs",
     "test:worker-packets": "node --test test/worker-packet.test.mjs test/task-handover.test.mjs",

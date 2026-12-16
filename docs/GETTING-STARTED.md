@@ -1,13 +1,18 @@
 # Use Context in your own projects
 
-For Context 0.7.0 and newer, prefer the [global session setup](GLOBAL-SESSIONS.md)
-across Codex, Claude, Kimi and Ollama coding hosts. It starts from any folder and
-requires the selected canonical checkout as `expectedRoot` on each call. The
-fixed-root setup below remains available for deliberately restricted connections.
+From a fresh Context checkout on Node 24, `npm run setup:local` installs the
+locked dependencies with `npm ci` and builds both packages. It replaces the
+checkout's installed dependencies. Once built, run one command from there
+to open a [task-scoped connection](GLOBAL-SESSIONS.md#shell-connection).
 
-For a shell-capable session whose native MCP tools are absent, releases from
-0.9.0 include the [task-scoped shell connection](GLOBAL-SESSIONS.md#shell-connection).
-It uses the same repository tools without changing the host's configuration.
+```sh
+npm run --silent connect -- /absolute/path/to/your-project
+```
+
+Check the `ready` line for the canonical root and seven tools. Send a JSON line
+such as `{"id":1,"name":"repository_search","arguments":{"term":"mySymbol","maxResults":3}}`
+and close stdin when done. No host settings change. For a persistent connection,
+choose the fixed-root setup below or the optional [global session setup](GLOBAL-SESSIONS.md).
 
 From 0.10.0, [host startup setup](HOST-STARTUP.md) can add a short managed
 section to the client's global instructions so fresh coding sessions load the
@@ -40,8 +45,8 @@ matching core version:
 mkdir context-install
 cd context-install
 npm init -y
-npm install --ignore-scripts /absolute/path/to/forgesworn-context-0.10.0.tgz \
-  /absolute/path/to/forgesworn-context-tools-0.10.0.tgz
+npm install --ignore-scripts /absolute/path/to/forgesworn-context-0.37.0.tgz \
+  /absolute/path/to/forgesworn-context-tools-0.37.0.tgz
 ```
 
 For that installation, use
@@ -70,8 +75,7 @@ directories. Replace the example paths with paths on **your** machine.
 cd /absolute/path/to/context
 # Activate the Node version in .nvmrc with your usual version manager first.
 node --version
-npm ci --ignore-scripts
-npm run build
+npm run setup:local
 
 CONTEXT_SOURCE="$(pwd -P)"
 CONTEXT_NODE="$(node -p 'process.execPath')"
@@ -156,7 +160,8 @@ enabled_tools = [
   "repository_explore",
   "repository_coverage",
   "repository_search",
-  "repository_packet"
+  "repository_packet",
+  "repository_graph"
 ]
 startup_timeout_sec = 30
 tool_timeout_sec = 60
@@ -261,18 +266,13 @@ Do not copy Context's own development instructions, model assignments or
 ForgeSworn-specific goals into an unrelated project.
 
 ```text
-Use the configured z1p-repository tools for source discovery. First check that
-repository_status.root is this exact checkout or worktree; stop using a
-mismatched binding. When the installed schema supports expectedRoot, pass this
-checkout's canonical root on requests to reject a wrong binding before retrieval.
-Explore each symbol once, fetch the blocks you rely on with
-repository_packet and cite those lines without reading them again. Run
-repository_coverage on the draft and
-fix what it reports. Read files directly only for evidence the tools cannot
-supply; tiny known-file edits need no scan. Refresh and re-fetch after edits,
-branch switches, pulls, merges or rebases; reconnect after changing the binding
-or server build. A shell directory change does not retarget Context. Keep the
-project's existing models, tests and review standards.
+For nontrivial discovery, call the needed z1p-repository tool directly with
+expectedRoot set to this checkout's canonical root. Stop on a mismatch.
+Explore symbols, inspect relationships with repository_graph and fetch exact
+blocks with repository_packet. These refresh on demand unless pinned. Refresh
+before repository_search after changes. Reuse excerpts and read files directly
+for missing evidence or tiny known edits. Reconnect after changing the binding
+or server build. Keep the project's existing models, tests and review standards.
 ```
 
 If tools are missing, follow this guide before relying on them. Agents should
@@ -286,7 +286,7 @@ Ask the agent:
 
 > Verify Context for this checkout. Check that repository_status,
 > repository_refresh, repository_explore, repository_coverage,
-> repository_search and repository_packet are available. Compare the reported root with this
+> repository_search, repository_packet and repository_graph are available. Compare the reported root with this
 > worktree's canonical Git root. Refresh, explore one exported symbol from a
 > known source file, and request a small source packet including the relevant
 > code. Report the file, lines, generation and source hash. Do not edit source
@@ -314,8 +314,8 @@ shell command:
 ```
 
 `plan` instead accepts source anchors such as `{"path":"src/example.ts","line":4}`
-and selects complete supported TS/JS syntax blocks. Use reviewed exact ranges
-for other supported languages. The complete response must fit the requested
+and selects supported TS/JS, Rust and Kotlin syntax blocks. Use reviewed exact
+ranges when you know the relevant lines. The complete response must fit the requested
 budget, up to 65,536 bytes. Code is never truncated: an oversized `build` serves
 the sources that fit whole and outlines the rest, and fails only when none fits.
 Packets are unsigned evidence, not permissions or proof of task completeness.

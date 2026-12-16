@@ -6,15 +6,16 @@ ESM, Node 24+. Separate from the browser-safe core: filesystem and MCP
 dependencies never enter its root import. No KithMoot or NanoClaw runtime
 dependency.
 
-The 0.5.0 release tarballs include the setup doctor and require the matching core
-package. Follow the [installation guide](../../docs/GETTING-STARTED.md) to install
-both archives together. npm publication is pending; once published, use:
+For one repository session, run the following from the built Context checkout.
+The command leaves host settings unchanged.
 
 ```sh
-npm install @forgesworn/context-tools@0.5.0
+npm run --silent connect -- /absolute/path/to/your-project
 ```
 
-The source is maintained in the public Z1P Core workspace. Build with
+For an independent install, follow the [installation guide](../../docs/GETTING-STARTED.md)
+with matching core and tools archives from the same release. The source is
+maintained in the public Z1P Core workspace. Build with
 `npm run build:context`, then `npm pack --workspace @forgesworn/context-tools`.
 For future versions, publish the matching core package first. Local tarballs
 can also be installed together.
