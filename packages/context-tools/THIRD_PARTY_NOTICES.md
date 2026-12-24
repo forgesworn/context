@@ -37,9 +37,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @modelcontextprotocol/sdk@1.30.0
+## @modelcontextprotocol/sdk@1.32.3
 
-Declared licence: MIT. Source package: https://www.npmjs.com/package/@modelcontextprotocol/sdk/v/1.30.0
+Declared licence: MIT. Source package: https://www.npmjs.com/package/@modelcontextprotocol/sdk/v/1.32.3
 
 ```text
 MIT License
@@ -121,9 +121,9 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-## zod@4.5.4
+## zod@4.6.7
 
-Declared licence: MIT. Source package: https://www.npmjs.com/package/zod/v/4.5.4
+Declared licence: MIT. Source package: https://www.npmjs.com/package/zod/v/4.6.7
 
 ```text
 MIT License
