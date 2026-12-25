@@ -41,18 +41,18 @@
   },
   "dependencies": {
     "@forgesworn/context": "0.38.0",
-    "@modelcontextprotocol/sdk": "1.30.0",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "@noble/hashes": "1.8.0",
     "ignore": "7.0.9",
     "smol-toml": "1.9.1",
     "tree-sitter-wasms": "0.1.13",
     "typescript": "5.9.3",
     "web-tree-sitter": "0.20.8",
-    "zod": "4.5.4"
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.20.1",
-    "vitest": "4.1.11"
+    "vitest": "4.1.12"
   },
   "bin": {
     "encrypted-context": "./bin/encrypted-context.mjs"

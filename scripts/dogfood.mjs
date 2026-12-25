@@ -204,7 +204,7 @@ async function main() {
       collection: { id: collection, head: read.head },
       sdkClient: {
         ...SDK_CLIENT,
-        sdkVersion: '1.30.0',
+        sdkVersion: '1.32.3',
       },
       warnings: [
         'Bounded navigation, not whole-repository coverage; excluded files are not counted as omissions.',
