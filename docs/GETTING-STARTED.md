@@ -45,8 +45,8 @@ matching core version:
 mkdir context-install
 cd context-install
 npm init -y
-npm install --ignore-scripts /absolute/path/to/forgesworn-context-0.38.0.tgz \
-  /absolute/path/to/forgesworn-context-tools-0.38.0.tgz
+npm install --ignore-scripts /absolute/path/to/forgesworn-context-0.38.1.tgz \
+  /absolute/path/to/forgesworn-context-tools-0.38.1.tgz
 ```
 
 For that installation, use
