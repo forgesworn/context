@@ -4,6 +4,34 @@ Latest implementation and adoption results are in the
 [dogfood execution ledger](docs/DOGFOOD-EXECUTION.md). The dated snapshots below
 remain historical evidence; internal pilot acceptance is separate from G0–G4.
 
+## 0.38.1 local candidate, 25 December 2026
+
+Working tree based on `e6e1ba3`, macOS arm64, Node 24.21.0 and Python 3.14.6.
+A maintenance candidate: it packages the dependency updates already on `main`
+and changes no product behaviour or interface.
+
+- `@modelcontextprotocol/sdk` moves from 1.30.0 to 1.32.3 and `zod` from 4.5.4
+  to 4.6.7, with the SDK's transitive dependencies refreshed in the lockfile.
+  `npm audit` listed 14 affected packages before the update, ten of them in the
+  production tree, and none after it. The tools use only the SDK's stdio and
+  in-memory transports, so its HTTP, OAuth, Express and Hono advisories were not
+  reachable from shipped code. Reachability of the zod memory-exhaustion
+  advisory was not assessed.
+- One run with default Vitest workers passed `npm ci`, the build, 36 core, 484
+  tools and 93 ecosystem tests, the other workspace suites, navigation smoke,
+  the consumer-impact benchmark, both token benchmark gates, the 22 SQLite and
+  postings tests, the 10,000-record postings probe and independent tarball
+  installation.
+- The first hosted run for the dependency update failed one
+  `console-workflow` test, where a one-second wait for a task to reach
+  `running` expired; the rerun passed. Twenty interleaved runs of that file
+  against the previous dependencies showed no failures on either side and
+  matching wall times. The cause of the single failure is not established
+  beyond timing. The fixture's four waits now allow five seconds.
+
+Local evidence only. Hosted CI, publication, a clean installation of the
+published archives and real coding-client acceptance remain separate.
+
 ## 0.38.0 local candidate, 16 December 2026
 
 Working tree based on `82f12ba`, macOS arm64, Node 24.21.0 and Python 3.14.2.

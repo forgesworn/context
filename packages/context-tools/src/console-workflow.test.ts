@@ -9,6 +9,8 @@ import type { HostFactory } from './agent-host.js'
 import { discoverWorkspace, gitEnvironment } from './workspace-catalogue.js'
 import { initialiseWorkspaceStore, WorkspaceStore } from './workspace-store.js'
 
+const WAIT = { timeout: 5000 }
+
 const cleanup: (() => Promise<unknown>)[] = []
 afterEach(async () => { for (const close of cleanup.splice(0).reverse()) await close() })
 async function fixture() {
@@ -46,13 +48,14 @@ async function fixture() {
   const node = (i: number, dependsOn: number[] = []) => ({ title: 'Step ' + (i + 1), task: 'Inspect source and report exact evidence', host: 'codex', paths: [i ? 'two.ts' : 'one.ts'], checks: ['source check'], dependsOn })
   const create = (nodes = [node(0), node(1, [0])], extra = {}) => controller.action({ action: 'plan-create', requestId: randomUUID(), plan: { title: 'PRIVATE task plan marker', root, maxConcurrent: 2, nodes }, ...extra }) as Promise<any>
   const act = (id: string, action: string, extra = {}) => controller.action({ action, id, requestId: randomUUID(), expectedRevision: controller.task(id).revision, ...extra }) as Promise<any>
-  const running = (id: string) => vi.waitFor(() => expect(controller.task(id).status).toBe('running'))
+  // State changes follow real Git and file work, so allow more than vi.waitFor's one-second default.
+  const running = (id: string) => vi.waitFor(() => expect(controller.task(id).status).toBe('running'), WAIT)
   const finish = async (id: string, status = 'completed') => {
     const task = controller.task(id), handler = callbacks.get(task.executionRoot)!
     handler.event({ method: 'item/completed', params: { threadId: task.threadId, turnId: task.turnId, item: { type: 'agentMessage', text: 'Reported result; check evidence still required.' } } })
     handler.event({ method: 'turn/completed', params: { threadId: task.threadId, turn: { id: task.turnId, status } } })
-    await vi.waitFor(() => expect(controller.task(id).status).toBe(status === 'completed' ? 'review' : 'failed'))
-    if (status === 'completed') await vi.waitFor(() => expect(controller.task(id).review).toBeDefined())
+    await vi.waitFor(() => expect(controller.task(id).status).toBe(status === 'completed' ? 'review' : 'failed'), WAIT)
+    if (status === 'completed') await vi.waitFor(() => expect(controller.task(id).review).toBeDefined(), WAIT)
   }
   const review = (id: string, outcome = 'passed', decision = 'accept') => act(id, 'review', { decision, reviewHash: controller.task(id).review!.hash, planReview: { evidence: 'Owner inspected exact fixture result', checks: [{ check: 'source check', outcome, evidence: 'Fixture check receipt inspected' }] } })
   const changeAccepted = async (id: string) => { const cwd = controller.task(id).executionRoot; await writeFile(join(cwd, 'one.ts'), 'export const changed = 5\n'); git(['-C', cwd, 'add', '.']); git(['-C', cwd, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'fixture changed after review']) }
@@ -123,7 +126,7 @@ it('keeps a rejected result retryable and prevents changing check identities to 
 it('refuses a source packet that changes while the native host starts, without sending a turn', async () => {
   const f = await fixture(), plan = await f.create(), id = plan.nodes[0].taskId
   f.mutate(); await f.act(id, 'run')
-  await vi.waitFor(() => expect(f.console.task(id).status).toBe('unknown'))
+  await vi.waitFor(() => expect(f.console.task(id).status).toBe('unknown'), WAIT)
   expect(f.calls.some(call => call.method === 'turn/start')).toBe(false)
   expect(f.console.plan(plan.id).nodes[0].state).toBe('reconcile')
 })
