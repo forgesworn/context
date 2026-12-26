@@ -1,6 +1,6 @@
 # Context / Z1P product direction
 
-Updated: 22 September 2026. Product direction and acceptance plan, not a claim
+Updated: 26 December 2026. Product direction and acceptance plan, not a claim
 that the capabilities below are all shipped.
 
 Context must help developers produce better accepted changes with less complete
@@ -18,12 +18,11 @@ owners, code locations, models/effort, dependencies and acceptance evidence.
 Enterprise engineering is deferred until independent open-source use delivers
 measured benefits and the core release gates pass.
 
-The immediate users are ForgeSworn ecosystem developers. Follow
-[FS0–FS5](docs/FORGESWORN-DOGFOOD-GOALS.md#immediate-savings-goals-fs0fs5) to start
-daily Claude/Codex use, capture whole-task usage and reconcile monthly costs.
-General developer support remains the product goal; outside-ecosystem validation
-follows the internal pilot rather than delaying it. Tokens, subscription headroom
-and actual cash savings are separate outcomes.
+The immediate users are ForgeSworn ecosystem developers. Daily Claude/Codex
+adoption of the retrieval tools
+([FS0–FS5](docs/FORGESWORN-DOGFOOD-GOALS.md#immediate-savings-goals-fs0fs5)) is
+paused; usage measurement continues. General developer support remains the product
+goal. Tokens, subscription headroom and actual cash savings are separate outcomes.
 
 ## Product boundaries
 

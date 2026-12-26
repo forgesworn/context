@@ -1,3 +1,3 @@
 @AGENTS.md
 
-For first-time setup or missing tools, use [GETTING-STARTED.md](docs/GETTING-STARTED.md).
+For first-time setup, use [GETTING-STARTED.md](docs/GETTING-STARTED.md).
