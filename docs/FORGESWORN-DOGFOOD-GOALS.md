@@ -1,6 +1,6 @@
 # ForgeSworn dogfooding and inference-cost goals
 
-Updated: 22 September 2026. Accountable owner: the product owner. Execution owner: Context development lead.
+Updated: 26 December 2026. Accountable owner: the product owner. Execution owner: Context development lead.
 
 Scope clarified 22 September: this is the internal adoption plan, not the
 general product roadmap. [Product direction](../PRODUCT_DIRECTION.md) and
@@ -32,7 +32,11 @@ from integrating its runtime, which remains optional.
 
 ## Immediate savings goals: FS0–FS5
 
-These goals take scheduling priority for the next delivery slice. They apply
+**Paused on 26 December 2026.** Daily adoption of the retrieval tools is no longer
+a priority, and retrieval is not being tuned. Usage measurement continues. The
+goals stay here as a record.
+
+These goals took scheduling priority from 22 September 2026. They apply
 OS0–OS2 and the smallest useful OS4 language changes to our own development;
 they do not replace public G gates or alter locked D5 experiments. Existing D0–D7
 sections below remain the historical adoption sequence. Model names/effort are

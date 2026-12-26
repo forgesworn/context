@@ -32,13 +32,14 @@ Use [the open-source execution plan](docs/OPEN-SOURCE-EXECUTION.md) as the activ
 product queue and owner/model assignment map. Enterprise engineering is deferred
 until the open-source release works independently and delivers measured benefits.
 
-Prioritise [FS0–FS5](docs/FORGESWORN-DOGFOOD-GOALS.md#immediate-savings-goals-fs0fs5):
-daily ForgeSworn adoption in Claude/Codex, complete task receipts and measured
-monthly benefit. Distinguish token reduction, subscription headroom and actual
-bill savings; do not block internal adoption on the full external benchmark.
+Daily adoption of the retrieval tools in Claude/Codex
+([FS0–FS5](docs/FORGESWORN-DOGFOOD-GOALS.md#immediate-savings-goals-fs0fs5)) is
+paused. Do not tune retrieval or add defaults that push sessions towards it unless
+the owner reopens this. Keep measuring usage, and distinguish token reduction,
+subscription headroom and actual bill savings.
 
-Use [the dogfood goals](docs/FORGESWORN-DOGFOOD-GOALS.md) as the internal adoption
-sequence and [GOALS.md](GOALS.md) as the public release gates.
+Use [GOALS.md](GOALS.md) as the public release gates. The
+[dogfood goals](docs/FORGESWORN-DOGFOOD-GOALS.md) keep the paused adoption sequence.
 
 When asked to set up the repository tools, follow the
 [portable setup guide](docs/GETTING-STARTED.md). Verify the seven repository tools and the

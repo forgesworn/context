@@ -1,15 +1,14 @@
 # Open-source delivery goals and assignments
 
-Updated: 22 September 2026. Accountable owner: the product owner. Execution lead: the
+Updated: 26 December 2026. Accountable owner: the product owner. Execution lead: the
 Context development session. This is the active product work queue, governed by
 [product direction](../PRODUCT_DIRECTION.md), the [MIT boundary](../OPEN_CORE.md)
 and [G0–G4 release gates](../GOALS.md).
 
-Immediate priority: [FS0–FS5 daily adoption and monthly savings](FORGESWORN-DOGFOOD-GOALS.md#immediate-savings-goals-fs0fs5)
-for ForgeSworn developers using Claude and Codex. Start real usage and receipts
-now; the external-project and full controlled release evaluation below follow
-without blocking internal adoption. These FS goals apply this queue to the first
-users, not a separate product or enterprise workstream.
+[FS0–FS5 daily adoption](FORGESWORN-DOGFOOD-GOALS.md#immediate-savings-goals-fs0fs5)
+of the retrieval tools is paused as of 26 December 2026, and retrieval is not being
+tuned. Usage measurement continues. The external-project and full controlled
+release evaluation below still stand.
 
 The [client and language work packets](CLIENTS-AND-LANGUAGES.md) make Claude Code,
 Codex and OpenCode first-class target MCP clients and prioritise deeper Rust/TS/Kotlin evidence.
