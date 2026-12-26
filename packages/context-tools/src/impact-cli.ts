@@ -17,6 +17,9 @@ const query = z.strictObject({
 })
 
 const failure = 'Impact unavailable. Check Python 3.11+, Git, the selected paths and input limits. Restart after changing a selection.'
+// The helper gives fixed reasons, prefixed with the operator's own repository ID
+// when one is at fault. Pass on that shape alone: other text could be private.
+const reason = /^ecosystem-snapshot: ((?:[a-z0-9][a-z0-9._-]{0,63}: )?[A-Z][A-Za-z0-9 .,-]{0,99})$/
 const usage = 'Use impact --root ABS --spec ABS --package NAME [--ecosystem npm|cargo] [--producer ID] [--format json|text] [--max-results 1..32] [--max-bytes 1024..65536] or impact-mcp --root ABS --spec ABS.'
 
 // The installed Python and checkout interfaces share one resolver. Never forward
@@ -27,8 +30,10 @@ async function invoke(args: string[], signal?: AbortSignal) {
       encoding: 'utf8', timeout: 120_000, maxBuffer: 65536, signal,
     })
     return result.stdout
-  } catch {
-    throw new Error(failure)
+  } catch (cause) {
+    const lines = String((cause as { stderr?: unknown }).stderr ?? '').split('\n')
+    const reasons = lines.flatMap(line => reason.exec(line)?.[1] ?? []).slice(0, 32)
+    throw new Error(reasons.length ? `Impact unavailable. ${reasons.join('; ')}.` : failure)
   }
 }
 
@@ -82,8 +87,8 @@ export async function runImpactCli(args: string[], serve: boolean) {
     try {
       const text = await invoke(['impact', ...selection, '--expect-selection=' + pin, ...queryArgs(input, 'text')], signal)
       return { content: [{ type: 'text', text }] }
-    } catch {
-      return error(failure)
+    } catch (cause) {
+      return error(cause instanceof Error ? cause.message : failure)
     } finally {
       busy = false
     }
