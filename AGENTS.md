@@ -40,21 +40,22 @@ bill savings; do not block internal adoption on the full external benchmark.
 Use [the dogfood goals](docs/FORGESWORN-DOGFOOD-GOALS.md) as the internal adoption
 sequence and [GOALS.md](GOALS.md) as the public release gates.
 
-For first-time setup or missing repository tools, follow the
+When asked to set up the repository tools, follow the
 [portable setup guide](docs/GETTING-STARTED.md). Verify the seven repository tools and the
 active checkout root before relying on the connection. Discover local executable
 paths, preserve existing client settings and explain any required reconnect;
 saved configuration alone is not client acceptance.
 
-For nontrivial source discovery, use the configured `z1p-repository` tools and
-call the retrieval tool you need directly: packet, explore, coverage and graph
-build and refresh the index on demand, so no status or refresh call comes first.
-Pass the exact checkout root as `expectedRoot`; stop using a binding whose root
-differs. Call `repository_refresh` only before `repository_search` after a pull,
-merge, rebase or branch switch. Use coordination only when another session may
-edit the same checkout or notes are expected. Fall back to bounded `rg`/file
-reads for unavailable, excluded or missing evidence; tiny edits in known files
-need no scan. See [global setup](docs/GLOBAL-SESSIONS.md),
+The `z1p-repository` tools are opt-in. If this session has them, call the
+retrieval tool you need directly: packet, explore, coverage and graph build and
+refresh the index on demand, so no status or refresh call comes first. Pass the
+exact checkout root as `expectedRoot`; stop using a binding whose root differs.
+Call `repository_refresh` only before `repository_search` after a pull, merge,
+rebase or branch switch. Use coordination only when another session may edit the
+same checkout or notes are expected. Without the tools, or for unavailable,
+excluded or missing evidence, use bounded `rg`/file reads; do not set up the
+server for an ordinary task. Tiny edits in known files need no scan. See
+[global setup](docs/GLOBAL-SESSIONS.md),
 [shared workspace](docs/SHARED-WORKSPACE.md), [daily use](docs/DAILY-USE.md) and
 [source packets](docs/WORKER-PACKETS.md).
 
