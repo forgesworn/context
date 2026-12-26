@@ -1797,6 +1797,9 @@ host labels do not show how models poll the inbox. The npm registry still carrie
 0.3.3; no registry release was authorised. These releases do not close OS0, OS1e,
 OS2 or OS6.
 
+The console and dashboard were removed on 26 December 2026. Their code and guides
+remain at the [v0.38.1 tag](https://github.com/forgesworn/context/tree/v0.38.1/docs).
+
 ## 4 November: OS0 evidence from ordinary use
 
 Context reached daily use through the managed skills and startup guidance: 341

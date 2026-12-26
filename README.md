@@ -32,22 +32,9 @@ reconciles selected host receipts with an explicit task inventory.
 [Shared workspace](docs/SHARED-WORKSPACE.md): encrypted reusable indexes, resumable
 batch warm-up, and advisory agent activity and addressed notes across worktrees.
 
-[Local ticket dashboard](docs/WORKSPACE-DASHBOARD.md): view agent activity,
-overlapping paths, context health and checkpoint summaries, with explicit Girnel
-card links. Read-only, loopback-only; no ticket writes or automatic acceptance.
-
-[Local task console](docs/AGENT-CONSOLE.md): explicitly enable task entry, a
-managed Codex, Claude or Kimi host session, approvals/questions, result review and
-saved conversation continuation. An optional bounded Ollama worker lane uses an
-operator-configured helper profile, reviewed source dispatch/replacements and configured checks.
-Live worker availability requires an eligible model on that endpoint.
-
 [Bounded host workflows](docs/HOST-WORKFLOWS.md): optional local task contracts,
 dependency/review checks, deterministic result reduction and resumable planning.
-The coding host retains execution, permissions and model selection. The local
-dashboard's [task plans](docs/TASK-PLANS.md) connect dependencies, assigned hosts,
-check evidence and owner review to explicit managed runs. Versioned requirement
-changes preserve earlier work, flag old results and notify registered workers.
+The coding host retains execution, permissions and model selection.
 
 **Use Context on your own machine and repositories:** follow the
 [Codex and Claude Code setup guide](docs/GETTING-STARTED.md), including current
@@ -157,9 +144,3 @@ The smoke test builds real tarballs and installs them outside the workspace to
 check exports, browser isolation, CLI/MCP behaviour and licence notices.
 See [extraction evidence](EXTRACTION.md) for provenance and publication status.
 
-
-The optional [local task console](docs/AGENT-CONSOLE.md) supports Codex, Claude,
-Kimi and bounded Ollama workers, with isolated task worktrees, concurrent runs,
-a shared addressed inbox and a review queue. Native worker notes use existing
-repository tools; Ollama receives queued notes on explicit continuation. Host
-permissions and model accounts remain operator-owned.
