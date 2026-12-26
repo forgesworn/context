@@ -9,12 +9,13 @@ This compatibility package is maintained in the public Z1P Core repository
 alongside its CLI/MCP adapter. Its established package, API and protocol names
 remain unchanged during the product rebrand. It has its own manifest, exports,
 build and distributable tarball.
-Use matching core and tools archives from the same [GitHub release](https://github.com/forgesworn/context/releases).
-Verify both with `SHA256SUMS` and follow the [installation guide](../../docs/GETTING-STARTED.md).
+Install it with `npm install @forgesworn/context`. To use release archives
+instead, take matching core and tools archives from the same
+[GitHub release](https://github.com/forgesworn/context/releases), verify both with
+`SHA256SUMS` and follow the [installation guide](../../docs/GETTING-STARTED.md).
 
 From a source checkout, use `npm ci --ignore-scripts`,
 `npm run build:context`, then `npm pack --workspace @forgesworn/context`.
-For future versions, publish the core before consumers.
 
 ## Use
 

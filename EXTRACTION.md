@@ -36,9 +36,9 @@ rewritten history; commit IDs necessarily change. The source checkout was not
 modified. The local filter-repo commit map is under `.git/filter-repo`.
 
 The extracted repository is published at https://github.com/forgesworn/context.
-No replacement npm version has been published. Version 0.2.0 was retained for
-compatibility testing only; version 0.3.0 is prepared for the first standalone
-release and still requires registry authentication and verified consumer pins.
+npm holds 0.1.0, 0.1.1 and, from 22 September 2026, 0.3.3. Version 0.2.0 was
+retained for compatibility testing only. From 0.39.0 a
+[release workflow](.github/workflows/release.yml) publishes both packages.
 
 Package names, exports, signed/encrypted wire formats, source implementation,
 licences and notices are unchanged. Repository metadata and workspace build
@@ -49,8 +49,8 @@ its pinned verifier until a separately verified provenance update.
 Validation completed on Node 24.21.0: both package builds passed; 16 core tests
 across three files passed; the isolated real-tarball consumer smoke test passed.
 Both extracted source directories are byte-identical to the source checkout.
-The original KithMoot checkout remains clean. Oathrun/KithMoot consumer cutover,
-and a new npm release remain pending.
+The original KithMoot checkout remains clean. Oathrun/KithMoot consumer cutover
+remains pending.
 
 The standalone CI workflow originally passed on Node 22.13 and 24 at `55091b4`.
 The supported runtime is now Node 24 LTS, pinned in `.nvmrc`:

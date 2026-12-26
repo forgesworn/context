@@ -13,12 +13,13 @@ The command leaves host settings unchanged.
 npm run --silent connect -- /absolute/path/to/your-project
 ```
 
-For an independent install, follow the [installation guide](../../docs/GETTING-STARTED.md)
-with matching core and tools archives from the same release. The source is
-maintained in the public Z1P Core workspace. Build with
-`npm run build:context`, then `npm pack --workspace @forgesworn/context-tools`.
-For future versions, publish the matching core package first. Local tarballs
-can also be installed together.
+For an independent install, run
+`npm install --ignore-scripts @forgesworn/context-tools`, which brings the
+matching core. The [installation guide](../../docs/GETTING-STARTED.md) also covers
+the archives on each GitHub release. The source is maintained in the public Z1P
+Core workspace. Build with `npm run build:context`, then
+`npm pack --workspace @forgesworn/context-tools`. Local tarballs can also be
+installed together.
 
 ```sh
 encrypted-context mcp --identity /private/assistant.key \

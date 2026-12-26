@@ -4,9 +4,11 @@
 
 Needs: Node.js 24+. Runs on your machine: no hosted service, no account, no money, no Nostr, no Lightning.
 
+Install: `npm install --ignore-scripts @forgesworn/context-tools` (0.39.0 or later).
+
 ## Documentation
 
-- [Get started](https://github.com/forgesworn/context/blob/main/docs/GETTING-STARTED.md): Build from source and connect to Codex or Claude Code.
+- [Get started](https://github.com/forgesworn/context/blob/main/docs/GETTING-STARTED.md): Install from npm or build from source, then connect to Codex or Claude Code.
 - [Trace package consumers](https://github.com/forgesworn/context/blob/main/docs/DEPENDENCY-SNAPSHOTS.md#trace-consumers) with `encrypted-context impact` or the separate `impact-mcp` server. Select npm or Cargo manifests explicitly. Requires Python 3.11+ and Git on POSIX.
 - [See where session input goes](https://github.com/forgesworn/context/blob/main/docs/DAILY-USAGE.md#see-where-session-input-goes) with `encrypted-context usage sessions`. Totals the Claude Code and Codex logs in folders you name.
 - [MCP configuration](https://github.com/forgesworn/context/blob/main/docs/GLOBAL-SESSIONS.md): Select the checkout explicitly in global coding sessions.

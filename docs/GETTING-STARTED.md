@@ -30,26 +30,30 @@ of that client's conversation and may be sent to its model provider.
 
 ## Availability and prerequisites
 
-The seven-tool repository workflow below is included in this source tree. Build a pinned
-revision containing `repository_packet` and verify discovery in step 4.
-The public npm packages may lag the source release; do not assume an older npm
-installation includes navigation, source packets and graph queries. Source and release assets are available at
-[forgesworn/context](https://github.com/forgesworn/context).
+The seven-tool repository workflow below needs npm version 0.39.0 or later, the
+archives from a recent [GitHub release](https://github.com/forgesworn/context/releases),
+or a source build. npm's 0.3.3 has only four of the tools, without coverage,
+explore or graph. Verify discovery in step 4.
 
-For GitHub releases containing both package tarballs, download the core and tools
-archives from the same release and verify their hashes against `SHA256SUMS`.
-Install both together in a dedicated directory; the tools package requires the
-matching core version:
+To install from npm, use a dedicated directory. The tools bring the matching core:
 
 ```sh
 mkdir context-install
 cd context-install
 npm init -y
-npm install --ignore-scripts /absolute/path/to/forgesworn-context-0.38.1.tgz \
-  /absolute/path/to/forgesworn-context-tools-0.38.1.tgz
+npm install --ignore-scripts @forgesworn/context-tools@0.39.0
 ```
 
-For that installation, use
+A GitHub release can appear before its npm packages. To use its archives instead,
+download core and tools from the same release, verify their hashes against
+`SHA256SUMS`, and replace the last command with:
+
+```sh
+npm install --ignore-scripts /absolute/path/to/forgesworn-context-0.39.0.tgz \
+  /absolute/path/to/forgesworn-context-tools-0.39.0.tgz
+```
+
+For either installation, use
 `context-install/node_modules/@forgesworn/context-tools/bin/encrypted-context.mjs`
 as `CONTEXT_CLI` instead of the source-checkout path below. Version 0.38.0
 includes [package impact](DEPENDENCY-SNAPSHOTS.md#trace-consumers). The optional
