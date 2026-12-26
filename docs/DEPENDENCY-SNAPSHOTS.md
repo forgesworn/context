@@ -85,6 +85,12 @@ renderer declares a palette library, the renderer appears at depth 1 and the
 app at depth 2. If the palette checkout was never selected, its link stays
 unresolved. No sibling is opened by following a declaration.
 
+If a selected repository cannot be read, the command stops with an error and no
+report. The error lists every repository that failed, by its ID in the selection
+file, with a fixed reason such as `app: Symlink selection is forbidden`. It never
+quotes paths, file contents or Git output. A problem with the whole selection,
+such as an input limit, names no repository.
+
 Add `--producer ID` to require a verified local reference to that selected repository
 on the first hop. A registry lock or a same-name project cannot satisfy this
 filter. The default JSON output includes full commit IDs and a binding digest.

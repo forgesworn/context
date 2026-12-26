@@ -81,7 +81,8 @@ The first command reports direct and indirect declarations, versions, unresolved
 links, optional lexical imports and suggested checks. The second starts a separate
 stdio server. Call `repository_impact` with `expectedRoot` set to the workspace
 above and `package` set to the actual npm or Cargo name. Restart after changing
-the selection. Each call reads committed inputs. No package is installed and no
+the selection. Each call reads committed inputs. If a selected repository cannot
+be read there is no report, and the error names it. No package is installed and no
 suggested test runs. See the [selection rules and limits](https://github.com/forgesworn/context/blob/main/docs/DEPENDENCY-SNAPSHOTS.md#trace-consumers).
 
 ## Navigate a repository

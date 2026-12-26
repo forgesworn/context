@@ -1,7 +1,7 @@
 // Also runs from the isolated recipient installation with only its own dependencies.
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
@@ -53,6 +53,13 @@ try {
     assert.equal(result.stdout, '')
     assert.ok(!result.stderr.includes(root))
   }
+  symlinkSync(join(root, 'library'), join(root, 'linked'))
+  const aliased = join(root, 'aliased.json')
+  writeFileSync(aliased, JSON.stringify({ version: 1, repositories: [...selection.repositories,
+    { id: 'alias', path: 'linked', manifests: ['package.json'] }] }))
+  const refused = spawnSync(process.execPath, [cli, 'impact', '--root', root, '--spec', aliased, '--package', 'palette'], { encoding: 'utf8' })
+  assert.notEqual(refused.status, 0)
+  assert.equal(refused.stderr, 'encrypted-context: Impact unavailable. alias: Symlink selection is forbidden.\n')
 
   await client.connect(new StdioClientTransport({
     command: process.execPath, args: [cli, 'impact-mcp', ...binding], cwd: root, stderr: 'pipe',
@@ -73,10 +80,14 @@ try {
   assert.equal(JSON.parse(compact).matches, 1)
   update({ 'package.json': { name: 'app' } })
   assert.equal(JSON.parse(text(await call({ format: 'json' }))).matches, 0)
+  update({ 'package.json': '{ PRIVATE' })
+  const broken = await call()
+  assert.equal(broken.isError, true)
+  assert.equal(text(broken), 'Impact unavailable. app: Malformed manifest or lockfile.')
   writeFileSync(spec, JSON.stringify({ version: 1, repositories: [selection.repositories[0]] }))
   const changed = await call()
   assert.equal(changed.isError, true)
-  assert.ok(!text(changed).includes(root))
+  assert.equal(text(changed), 'Impact unavailable. Selection changed, restart to use it.')
   console.log('Impact CLI and pinned stdio MCP passed, including fresh commits and changed selection rejection.')
 } finally {
   await client.close()
