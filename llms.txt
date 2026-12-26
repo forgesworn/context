@@ -4,7 +4,7 @@
 
 Needs: Node.js 24+. Runs on your machine: no hosted service, no account, no money, no Nostr, no Lightning.
 
-Install: `npm install --ignore-scripts @forgesworn/context-tools` (0.39.0 or later).
+Install: `npm install --ignore-scripts @forgesworn/context-tools@0.39.0`. If npm cannot find that version, use the archives on the [GitHub release](https://github.com/forgesworn/context/releases/tag/v0.39.0).
 
 ## Documentation
 

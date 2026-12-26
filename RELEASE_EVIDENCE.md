@@ -4,6 +4,26 @@ Latest implementation and adoption results are in the
 [dogfood execution ledger](docs/DOGFOOD-EXECUTION.md). The dated snapshots below
 remain historical evidence; internal pilot acceptance is separate from G0–G4.
 
+## 0.39.0 release, 26 December 2026
+
+Tag `v0.39.0` is `38c084c`. Its package sources are the same as in the local
+candidate below.
+
+- [Hosted CI](https://github.com/forgesworn/context/actions/runs/51978479497)
+  passed on that commit.
+- The first [release run](https://github.com/forgesworn/context/actions/runs/51979102016)
+  passed the tests and release checks for core on Ubuntu 24.04, and two separate
+  runners built byte-identical archives. npm then refused the upload with a 404.
+  Neither package was published.
+- The GitHub release has both archives and `SHA256SUMS`. Core is the archive that
+  run built. The tools archive was built from the tag on macOS and is
+  byte-identical to the candidate's. The package smoke check passed on both files,
+  and so did a clean installation.
+- The 97 ecosystem tests also passed locally on Python 3.11.10 and 3.12.8.
+
+Publication to npm, installation from npm and real coding-client acceptance are
+still open. See [the next goals](GOALS.md#next-after-0390).
+
 ## 0.39.0 local candidate, 26 December 2026
 
 Working tree based on `8a32a0f`, macOS arm64, Node 24.21.0 and Python 3.14.6.

@@ -1,6 +1,6 @@
 # Z1P Core release goals
 
-Updated: 22 September 2026.
+Updated: 26 December 2026.
 
 We want coding agents to spend less time and inference rediscovering a codebase,
 without making their answers or changes less reliable. The open-source core
@@ -41,6 +41,25 @@ MCP and portable formats stay MIT licensed. Provider routing and worker executio
 belong in consumers. A generally useful core fix belongs here even if a private
 pilot discovers it. Oathrun/KithMoot application integration is optional and is
 not a prerequisite for these release gates.
+
+## Next after 0.39.0
+
+0.39.0 is a maintenance release. It makes no savings claim, and G0 to G4 are still
+open. In order:
+
+- [ ] **Publish 0.39.0 to npm.** The [release run](https://github.com/forgesworn/context/actions/runs/51979102016) passed its tests and checks, then npm refused the upload with a 404. npm returns that when a package has no matching trusted publisher.
+  1. On npmjs.com, add one to `@forgesworn/context` and `@forgesworn/context-tools`: GitHub Actions, organisation `forgesworn`, repository `context`, workflow `release.yml`, environment `npm-publish`.
+  2. Save the GitHub release notes, because each run replaces them: `gh release view v0.39.0 --json body --jq .body > notes.md`.
+  3. Run `gh workflow run release.yml --ref v0.39.0 -f package=context`. When core is on npm, run it again with `package=context-tools`.
+  4. Restore the notes with `gh release edit v0.39.0 --notes-file notes.md`, and say in them that npm has 0.39.0.
+
+  Done when both packages install from npm in an empty directory and pass the package smoke check.
+- [ ] **Decide what a maintenance release needs.** "Definition of done" below asks for all of G0 to G4, and no release has met it. Write down which gates a maintenance release must pass, then review the 0.39.0 evidence against them.
+- [ ] **Give slow tests their own time limits.** On a busy machine at least three integration tests exceed the default 5 seconds, including the 10,050-line pagination test, so a sound change can fail `npm run check`. Done when the full check passes three times in a row on a loaded machine.
+- [ ] **Test the oldest supported Python in CI.** The guides promise 3.11, but CI uses whatever the runner provides. The 97 ecosystem tests passed locally on 3.11 and 3.12 for 0.39.0.
+- [ ] **Publish both packages in one run.** anvil's fixed artefact names allow one package per run, and each run overwrites the release notes. Fix both in anvil, then simplify the `Release` workflow.
+- [ ] **Decide whether `impact` should find repositories itself.** Today each one has to be listed in a selection file. Add discovery only if a real dependency question needs it. Otherwise leave `impact` as it is.
+- [ ] **Accept, change or close the OS2 protocol draft** in [#70](https://github.com/forgesworn/context/pull/70).
 
 ## G0: A reproducible baseline
 
