@@ -4,6 +4,31 @@ Latest implementation and adoption results are in the
 [dogfood execution ledger](docs/DOGFOOD-EXECUTION.md). The dated snapshots below
 remain historical evidence; internal pilot acceptance is separate from G0–G4.
 
+## 0.39.0 local candidate, 26 December 2026
+
+Working tree based on `8a32a0f`, macOS arm64, Node 24.21.0 and Python 3.14.6.
+The candidate removes the task console and dashboard, adds `usage sessions`,
+makes `impact` name the repositories it could not read, and adds a workflow for
+releasing to npm.
+
+- `npm ci`, the build, 36 core, 355 tools and 97 ecosystem tests and the other
+  workspace suites passed from a clean clone. 0.38.1 had 484 tools tests,
+  including the console's. Navigation smoke, the consumer-impact benchmark, both
+  token benchmark gates, the 22 SQLite and postings tests and the 10,000-record
+  postings probe also passed.
+- The release checks from anvil v0.13.0 passed for both packages: pinned actions,
+  matching tag and version, runtime audit, exports, secret scan and install
+  hooks. Builds from two clean clones on one machine gave byte-identical
+  archives, `npm publish --dry-run` accepted both, and a clean installation of
+  the pair ran the CLI.
+- Every export name and command in npm's 0.3.3 is still present. Type signatures
+  were not compared.
+
+Local evidence only. The release workflow has not run. Hosted CI, publication,
+installation from npm and real coding-client acceptance remain separate. G0 to G4
+in [GOALS.md](GOALS.md) are still open, including measured savings, and this
+candidate makes no savings claim.
+
 ## 0.38.1 local candidate, 25 December 2026
 
 Working tree based on `e6e1ba3`, macOS arm64, Node 24.21.0 and Python 3.14.6.

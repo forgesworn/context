@@ -1,0 +1,66 @@
+# Publishes one package to npm through forgesworn/anvil, from a release tag.
+#
+# Run it on the tag, once per package, core first: context-tools pins the exact
+# core version. Each package needs its own run because anvil's artefact names
+# are fixed.
+#
+#   gh workflow run release.yml --ref v0.39.0 -f package=context
+#   gh workflow run release.yml --ref v0.39.0 -f package=context-tools
+#
+# Each run writes the changelog entry to the GitHub release and attaches that
+# package's npm archive. Add SHA256SUMS for both archives afterwards: the install
+# guide tells people to check it.
+#
+# Creating a GitHub release does not publish to npm.
+
+name: Release
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: Package to publish from the selected tag, context first
+        type: choice
+        required: true
+        options:
+          - context
+          - context-tools
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm-release
+  cancel-in-progress: false
+
+jobs:
+  order:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require a release tag
+        if: github.ref_type != 'tag'
+        run: |
+          echo "::error::Select a release tag, not a branch"
+          exit 1
+      - name: Require the matching core on npm
+        if: inputs.package == 'context-tools'
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          found="$(npm view "@forgesworn/context@${TAG#v}" version || true)"
+          if [ "$found" != "${TAG#v}" ]; then
+            echo "::error::Publish @forgesworn/context ${TAG#v} first"
+            exit 1
+          fi
+
+  publish:
+    needs: order
+    permissions:
+      contents: write
+      id-token: write
+    uses: forgesworn/anvil/.github/workflows/release.yml@1904d5c155904eda35b802402c0690b7a7e12163 # v0.13.0
+    with:
+      tag: ${{ github.ref_name }}
+      package-json: packages/${{ inputs.package }}/package.json
+      node-version: '24.21.0'
+      lifecycle-scripts-policy: strict
