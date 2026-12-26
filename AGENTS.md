@@ -34,9 +34,9 @@ until the open-source release works independently and delivers measured benefits
 
 Daily adoption of the retrieval tools in Claude/Codex
 ([FS0–FS5](docs/FORGESWORN-DOGFOOD-GOALS.md#immediate-savings-goals-fs0fs5)) is
-paused. Do not tune retrieval or add defaults that push sessions towards it unless
-the owner reopens this. Keep measuring usage, and distinguish token reduction,
-subscription headroom and actual bill savings.
+paused. Do not add defaults that push sessions towards them unless the owner
+reopens this. Keep measuring usage, and distinguish token reduction, subscription
+headroom and actual bill savings.
 
 Use [GOALS.md](GOALS.md) as the public release gates. The
 [dogfood goals](docs/FORGESWORN-DOGFOOD-GOALS.md) keep the paused adoption sequence.

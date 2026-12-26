@@ -33,8 +33,7 @@ from integrating its runtime, which remains optional.
 ## Immediate savings goals: FS0–FS5
 
 **Paused on 26 December 2026.** Daily adoption of the retrieval tools is no longer
-a priority, and retrieval is not being tuned. Usage measurement continues. The
-goals stay here as a record.
+a priority. Usage measurement continues. The goals stay here as a record.
 
 These goals took scheduling priority from 22 September 2026. They apply
 OS0–OS2 and the smallest useful OS4 language changes to our own development;
