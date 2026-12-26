@@ -1,6 +1,6 @@
 # Z1P Core
 
-> Local code graphs and bounded source evidence for coding agents, with an MCP integration and a local workspace dashboard.
+> Local code graphs and bounded source evidence for coding agents, through a CLI and MCP tools.
 
 Needs: Node.js 24+. Runs on your machine: no hosted service, no account, no money, no Nostr, no Lightning.
 
@@ -8,6 +8,7 @@ Needs: Node.js 24+. Runs on your machine: no hosted service, no account, no mone
 
 - [Get started](https://github.com/forgesworn/context/blob/main/docs/GETTING-STARTED.md): Build from source and connect to Codex or Claude Code.
 - [Trace package consumers](https://github.com/forgesworn/context/blob/main/docs/DEPENDENCY-SNAPSHOTS.md#trace-consumers) with `encrypted-context impact` or the separate `impact-mcp` server. Select npm or Cargo manifests explicitly. Requires Python 3.11+ and Git on POSIX.
+- [See where session input goes](https://github.com/forgesworn/context/blob/main/docs/DAILY-USAGE.md#see-where-session-input-goes) with `encrypted-context usage sessions`. Totals the Claude Code and Codex logs in folders you name.
 - [MCP configuration](https://github.com/forgesworn/context/blob/main/docs/GLOBAL-SESSIONS.md): Select the checkout explicitly in global coding sessions.
 - [Project overview](https://github.com/forgesworn/context/blob/main/README.md): Capabilities and links to detailed guides.
 

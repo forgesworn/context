@@ -28,6 +28,11 @@ export async function main(options: ContextCliOptions = {}): Promise<void> {
     process.stdout.write(JSON.stringify(await runHostHookSetup(process.argv.slice(3),[process.execPath,await realpath(process.argv[1])]))+'\n')
     return
   }
+  if (process.argv[2] === 'usage' && process.argv[3] === 'sessions') {
+    const { runUsageSessionsCli } = await import('./usage-sessions.js')
+    process.stdout.write(runUsageSessionsCli(process.argv.slice(4)))
+    return
+  }
   if (process.argv[2] === 'usage') {
     const { runDailyUsageCli } = await import('./daily-usage.mjs')
     try { runDailyUsageCli(process.argv.slice(3)) }
@@ -83,10 +88,9 @@ export async function main(options: ContextCliOptions = {}): Promise<void> {
       (options.name ?? 'encrypted-context') + ' graph ROOT --out ABS [--json] [--project REL] [--path-prefix REL]   (private offline graph export; never overwrites)\n' +
       (options.name ?? 'encrypted-context') + ' workflow init|plan|append|qualify --root ABS ...   (offline host workflow snapshots; see HOST-WORKFLOWS.md; no execution)\n' +
       (options.name ?? 'encrypted-context') + ' usage start|finish|import|import-worker|import-run|import-kimi|summary|task --input ABS --spec ABS --out ABS   (offline accounting; see DAILY-USAGE.md for command-specific options)\n' +
+      (options.name ?? 'encrypted-context') + ' usage sessions [--claude ABS] [--codex ABS] [--since DATE] [--until DATE] [--split DATE] [--ceiling TOKENS] [--format text|json] [--names]   (totals from the coding-session logs in folders you name)\n' +
       (options.name ?? 'encrypted-context') + ' workspace init|discover ROOT|warm ROOT|status ROOT|index ROOT|forget-index ROOT --cache-dir ABS [--resume|--missing-only] [--priority ABS] [--max-repositories N] [--timeout-ms N]\n' +
       (options.name ?? 'encrypted-context') + ' workspace activity ROOT --cache-dir ABS [--all] [--json] [--repo ABS] [--limit 1-500] [--max-bytes 2048-262144] [--timeout-ms 1-30000]   (one-shot advisory leases; not process liveness or acceptance)\n' +
-       (options.name ?? 'encrypted-context') + ' workspace dashboard ROOT --cache-dir ABS [--repo ABS] [--handover-base ABS] [--girnel-links ABS]   (local read-only ticket viewer; Ctrl-C to stop)\n' +
-       '  Add --control-dir ABS for private notes to existing registered agents; optionally add --codex ABS, --claude ABS, --kimi ABS or --ollama-profile ABS [--max-run-seconds 10-900] [--max-active 1-4] to launch owned tasks.\n' +
       (options.name ?? 'encrypted-context') + ' handover save --root ABS --packet ABS --state ABS --out ABS | handover resume --root ABS --handover ABS\n' +
       (options.name ?? 'encrypted-context') + ' doctor <repository-root> --term <known-identifier>\n' +
       (options.name ?? 'encrypted-context') + ' scan <directory> [--max-packages 64] [--max-depth 4] [--observed-at <epoch-seconds>]\n' +

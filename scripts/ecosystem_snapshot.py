@@ -24,9 +24,42 @@ MAX_REPORT = 16 * 1024 * 1024
 FORBIDDEN = {'node_modules', 'vendor', 'target', 'dist', 'build', 'coverage'}
 
 
-def require(ok, message):
+class InputError(ValueError):
+    """A rejection with a fixed message that never quotes an input."""
+
+
+class WholeSelectionError(InputError):
+    """A problem with the whole selection, so no single repository is at fault."""
+
+
+class SelectionError(ValueError):
+    """Selected repositories that failed, each with a fixed reason."""
+    def __init__(self, failures):
+        super().__init__('Selected repositories failed')
+        self.failures = failures
+
+
+INPUT_FAILURES = (ValueError, OSError, subprocess.SubprocessError, KeyError, TypeError, RecursionError)
+
+
+def require(ok, message, error=InputError):
     if not ok:
-        raise ValueError(message)
+        raise error(message)
+
+
+def each_repository(repositories, action):
+    """Try every repository before failing, so one run names all the problems."""
+    failures = []
+    for repo in repositories:
+        try:
+            action(repo)
+        except WholeSelectionError:
+            raise
+        except INPUT_FAILURES as error:
+            # Other exceptions can quote private paths, manifest text or Git output.
+            failures.append((repo['id'], str(error) if isinstance(error, InputError) else 'Unreadable or unsupported input'))
+    if failures:
+        raise SelectionError(failures)
 
 
 def canonical(value):
@@ -60,7 +93,7 @@ def selected_path(root, relative, optional=False):
         except FileNotFoundError:
             if optional:
                 return None
-            raise ValueError('Selected path is missing') from None
+            raise InputError('Selected path is missing') from None
         require(not stat.S_ISLNK(info.st_mode), 'Symlink selection is forbidden')
         if index < len(path_parts(relative)) - 1:
             require(stat.S_ISDIR(info.st_mode), 'Path parent is not a directory')
@@ -108,7 +141,7 @@ def read_selected(root, relative, budget):
         before = os.fstat(fd)
         require(stat.S_ISREG(before.st_mode) and before.st_size <= MAX_FILE, 'Invalid working input')
         budget[0] += before.st_size
-        require(budget[0] <= MAX_TOTAL, 'Aggregate working input exceeds limit')
+        require(budget[0] <= MAX_TOTAL, 'Aggregate working input exceeds limit', WholeSelectionError)
         with os.fdopen(fd, 'rb', closefd=False) as handle:
             raw = handle.read(MAX_FILE + 1)
         after = os.fstat(fd)
@@ -134,8 +167,13 @@ def git(root, *args, limit=MAX_FILE):
     env.update(GIT_OPTIONAL_LOCKS='0', GIT_LITERAL_PATHSPECS='1', GIT_NO_REPLACE_OBJECTS='1',
                GIT_NO_LAZY_FETCH='1', GIT_TERMINAL_PROMPT='0', GIT_ALLOW_PROTOCOL='')
     with tempfile.TemporaryFile() as output:
-        run = subprocess.run(['git', '--no-pager', '-c', 'core.fsmonitor=false', '-C', str(root), *args],
-                             stdout=output, stderr=subprocess.DEVNULL, env=env, timeout=20)
+        try:
+            run = subprocess.run(['git', '--no-pager', '-c', 'core.fsmonitor=false', '-C', str(root), *args],
+                                 stdout=output, stderr=subprocess.DEVNULL, env=env, timeout=20)
+        except FileNotFoundError:
+            raise WholeSelectionError('Git is not available') from None
+        except subprocess.TimeoutExpired:
+            raise InputError('Git read timed out') from None
         require(run.returncode == 0, 'Git read failed')
         require(output.tell() <= limit, 'Git result exceeds limit')
         output.seek(0)
@@ -188,7 +226,7 @@ def parse_document(path, raw):
         require(isinstance(value, dict), 'Manifest must be an object')
         return value
     except (ValueError, UnicodeError):
-        raise ValueError('Malformed manifest or lockfile') from None
+        raise InputError('Malformed manifest or lockfile') from None
 
 
 def read_spec(path):
@@ -196,7 +234,7 @@ def read_spec(path):
     try:
         spec = json.loads(raw)
     except (ValueError, UnicodeError):
-        raise ValueError('Malformed selection file') from None
+        raise InputError('Malformed selection file') from None
     require(isinstance(spec, dict) and set(spec) == {'version', 'repositories'} and spec['version'] == 1, 'Unsupported selection schema')
     repos = spec['repositories']
     require(isinstance(repos, list) and 1 <= len(repos) <= 32, 'Select 1 to 32 repositories')
@@ -271,13 +309,14 @@ def selection_pin(root, spec_path, expected=None, selection=None):
     require(root.is_absolute() and spec_path.is_absolute(), 'Absolute paths required')
     spec, spec_hash = selection if selection is not None else read_spec(spec_path)
     prefix = digest([spec_hash, str(root.resolve(strict=True)), identity(root)])
-    require(expected is None or expected.startswith(prefix), 'Selection changed')
+    require(expected is None or expected.startswith(prefix), 'Selection changed, restart to use it')
     worktrees = []
-    for entry in spec['repositories']:
+    def pin_worktree(entry):
         repo = selected_path(root, entry['path'])
         worktrees.append([identity(repo), admin_identity(repo)])
+    each_repository(spec['repositories'], pin_worktree)
     pin = prefix + digest(worktrees)
-    require(expected is None or expected == pin, 'Selected worktree changed')
+    require(expected is None or expected == pin, 'Selected worktree changed, restart to use it')
     return pin
 
 
@@ -293,7 +332,9 @@ def capture(root, spec_path, *, expected_selection=None, impact_inputs=None):
     total = 0
     count = 0
     working_budget, verification_budget = [0], [0]
-    for entry in sorted(spec['repositories'], key=lambda r: r['id']):
+
+    def capture_repository(entry):
+        nonlocal total, count
         repo_root = selected_path(root, entry['path'])
         repo_identity = identity(repo_root)
         top = Path(git(repo_root, 'rev-parse', '--show-toplevel', limit=4096).decode().strip()).resolve()
@@ -314,7 +355,7 @@ def capture(root, spec_path, *, expected_selection=None, impact_inputs=None):
                 if str(directory) == '.':
                     break
                 directory = directory.parent
-        require(count + len(paths) <= 192, 'Selected input count exceeds limit')
+        require(count + len(paths) <= 192, 'Selected input count exceeds limit', WholeSelectionError)
         documents, observations = [], []
         for path in sorted(paths):
             count += 1
@@ -324,7 +365,7 @@ def capture(root, spec_path, *, expected_selection=None, impact_inputs=None):
             if raw is None:
                 continue
             total += len(raw)
-            require(total <= MAX_TOTAL, 'Aggregate committed input exceeds limit')
+            require(total <= MAX_TOTAL, 'Aggregate committed input exceeds limit', WholeSelectionError)
             if path in sources:
                 if impact_inputs is not None:
                     files = impact_inputs[(entry['id'], sources[path])]
@@ -343,17 +384,32 @@ def capture(root, spec_path, *, expected_selection=None, impact_inputs=None):
                              'worktree': {'identity': digest({'root': str(repo_root), **repo_identity}), 'trackedDirtyAtCapture': dirty,
                                           'gitAdminIdentity': admin,
                                           'untracked': 'not generally inventoried; selected inputs inspected', 'inputs': observations}})
+
+    each_repository(sorted(spec['repositories'], key=lambda r: r['id']), capture_repository)
     require(identity(root) == workspace_identity and read_spec(spec_path)[1] == spec_hash, 'Selection changed during capture')
     if expected_selection is not None:
         selection_pin(root, spec_path, expected_selection)
+
     # Check every root again after the entire capture, not just its own scan.
-    for repo in repositories:
+    def recheck_repository(repo):
         repo_root = selected_path(root, repo['path'])
         require(digest({'root': str(repo_root), **identity(repo_root)}) == repo['worktree']['identity'] and head(repo_root) == repo['commit'], 'Worktree changed during capture')
         require(admin_identity(repo_root) == repo['worktree']['gitAdminIdentity'], 'Git administration changed')
         for item in repo['worktree']['inputs']:
             require(working_hash(repo_root, item['path'], verification_budget) == item['workingSha256'], 'Selected working input changed during capture')
-    dependencies = redact(resolve_dependencies(repositories))
+
+    def check_declarations(repo):
+        try:
+            resolve_dependencies([repo])
+        except INPUT_FAILURES:
+            raise InputError('Unsupported dependency declarations') from None
+
+    each_repository(repositories, recheck_repository)
+    try:
+        dependencies = redact(resolve_dependencies(repositories))
+    except INPUT_FAILURES:
+        each_repository(repositories, check_declarations)
+        raise
     for repo in repositories:
         repo['documents'] = [{k: v for k, v in d.items() if k != 'data'} for d in repo['documents']]
     binding = {'workspaceIdentity': digest({'root': str(root), **workspace_identity}), 'selectionSha256': spec_hash,
@@ -398,7 +454,7 @@ def load_snapshot(path):
     try:
         return validate_snapshot(json.loads(read_regular(path, MAX_REPORT)))
     except (UnicodeError, json.JSONDecodeError):
-        raise ValueError('Malformed snapshot') from None
+        raise InputError('Malformed snapshot') from None
 
 
 def write_snapshot(path, value):
@@ -585,7 +641,14 @@ def main():
             print_bounded({'trust': 'local-source-unsigned', 'sourceMode': value['sourceMode'], 'snapshotSha256': value['sha256'],
                            'capturedAt': value['capturedAt'], 'freshness': 'not checked; use verify with explicit root and spec'},
                           rows, args)
-    except (ValueError, OSError, subprocess.SubprocessError, KeyError, TypeError, RecursionError):
+    except SelectionError as error:
+        for repo, reason in error.failures:
+            print(f'ecosystem-snapshot: {repo}: {reason}', file=sys.stderr)
+        return 2
+    except InputError as error:
+        print(f'ecosystem-snapshot: {error}', file=sys.stderr)
+        return 2
+    except INPUT_FAILURES:
         # Do not echo private paths, URLs, manifest contents or Git stderr.
         print('ecosystem-snapshot: input invalid, changed, unavailable or outside supported bounds', file=sys.stderr)
         return 2

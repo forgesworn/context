@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 import ecosystem_snapshot as snapshot
@@ -77,7 +78,7 @@ view.workspace=true
         if code:
             self.assertEqual(result.stdout, '')
             self.assertNotIn(str(self.root), result.stderr)
-            return
+            return result.stderr
         self.assertLessEqual(len(result.stdout.encode()), 1024 if '--max-bytes' in args else 16384)
         return result.stdout if '--format' in args else json.loads(result.stdout)
 
@@ -120,6 +121,47 @@ view.workspace=true
         self.assertEqual(output['results'][0]['reason'], 'local-target-not-selected')
         self.assertIsNone(output['results'][0]['source'])
         self.run_cli('--package', 'palette', '--producer', 'paint', code=2)
+
+    def test_every_failing_repository_is_named_without_private_detail(self):
+        self.repo('library', {'package.json': '{"name": "palette"}'})
+        self.repo('broken', {'package.json': '{"name": PRIVATE}'})
+        (self.root / 'link').symlink_to(self.root / 'library', target_is_directory=True)
+        self.spec['repositories'] += [{'id': 'alias', 'path': 'link', 'manifests': ['package.json']},
+                                      {'id': 'gone', 'path': 'PRIVATE', 'manifests': ['package.json']}]
+        self.selection.write_text(json.dumps(self.spec))
+        self.assertEqual(self.run_cli('--package', 'palette', code=2).splitlines(), [
+            'ecosystem-snapshot: alias: Symlink selection is forbidden',
+            'ecosystem-snapshot: broken: Malformed manifest or lockfile',
+            'ecosystem-snapshot: gone: Selected path is missing'])
+
+    def test_unsupported_declarations_name_their_repository(self):
+        self.repo('library', {'Cargo.toml': '[package]\nname="palette"'})
+        self.repo('odd', {'Cargo.toml': '[package]\nname="odd"\n[dependencies]\npalette={path="../library",PRIVATE=1}'})
+        self.assertEqual(self.run_cli('--package', 'palette', code=2),
+                         'ecosystem-snapshot: odd: Unsupported dependency declarations\n')
+        with patch.object(snapshot, 'resolve_dependencies', side_effect=TypeError('PRIVATE')):
+            with self.assertRaises(snapshot.SelectionError) as raised:
+                snapshot.capture(self.root, self.selection)
+        self.assertEqual(raised.exception.failures, [(name, 'Unsupported dependency declarations') for name in ('library', 'odd')])
+
+    def test_selection_wide_problems_blame_no_repository(self):
+        self.repo('library', {'package.json': '{"name": "palette"}'})
+        with patch.object(snapshot, 'MAX_TOTAL', 1), self.assertRaises(snapshot.WholeSelectionError):
+            snapshot.capture(self.root, self.selection)
+        self.spec['repositories'] *= 2
+        self.selection.write_text(json.dumps(self.spec))
+        self.assertEqual(self.run_cli('--package', 'palette', code=2),
+                         'ecosystem-snapshot: Duplicate repository selection\n')
+
+    def test_missing_git_blames_no_repository_and_a_timeout_names_one(self):
+        self.repo('library', {'package.json': '{"name": "palette"}'})
+        with patch.object(snapshot.subprocess, 'run', side_effect=FileNotFoundError('PRIVATE')):
+            with self.assertRaisesRegex(snapshot.WholeSelectionError, '^Git is not available$'):
+                snapshot.capture(self.root, self.selection)
+        with patch.object(snapshot.subprocess, 'run', side_effect=subprocess.TimeoutExpired('PRIVATE', 20)):
+            with self.assertRaises(snapshot.SelectionError) as raised:
+                snapshot.capture(self.root, self.selection)
+        self.assertEqual(raised.exception.failures, [('library', 'Git read timed out')])
 
     def test_workspace_exclusion_prevents_attribution(self):
         self.workspace('exclude=["crates/view"]\n')

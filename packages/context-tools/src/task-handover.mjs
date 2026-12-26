@@ -124,24 +124,6 @@ async function readHandoverRecord(handover) {
   return record;
 }
 
-/** Read saved assertions only, without source excerpts or a live source check. */
-export async function readHandoverSummary({ handover }) {
-  const record = await readHandoverRecord(handover);
-  text(record.packet.canonicalRoot);
-  text(record.packet.originalSpec.task);
-  for (const criterion of record.packet.originalSpec.acceptanceChecks) text(criterion);
-  return {
-    canonicalRoot: record.packet.canonicalRoot,
-    savedAt: record.savedAt, task: record.packet.originalSpec.task,
-    gitHEAD: record.packet.gitHEAD, packetSha256: record.packetSha256,
-    freshness: 'not-checked', status: record.state.status,
-    nextAction: record.state.nextAction,
-    checks: record.state.checks.map(check => ({
-      outcome: check.outcome, criterion: record.packet.originalSpec.acceptanceChecks[check.index],
-    })),
-  };
-}
-
 export async function resumeHandover({ root, handover }) {
   const record = await readHandoverRecord(handover);
   await verifyCurrent(root, record.packet);
