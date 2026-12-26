@@ -7,6 +7,10 @@
 #   gh workflow run release.yml --ref v0.39.0 -f package=context
 #   gh workflow run release.yml --ref v0.39.0 -f package=context-tools
 #
+# Each run writes the changelog entry to the GitHub release and attaches that
+# package's npm archive. Add SHA256SUMS for both archives afterwards: the install
+# guide tells people to check it.
+#
 # Creating a GitHub release does not publish to npm.
 
 name: Release
