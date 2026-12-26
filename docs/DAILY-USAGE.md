@@ -9,7 +9,52 @@ network connection. Accounting is also available through the installed
 `encrypted-context usage` command (`z1p usage` with the owner's wrapper). The
 checkout scripts are compatibility entrypoints for that implementation. This
 is not a new MCP operation. It does not alter client configuration or collect
-transcripts automatically.
+transcripts automatically. Only [`usage sessions`](#see-where-session-input-goes)
+reads whole folders, and only the ones you name.
+
+## See where session input goes
+
+`usage sessions` totals the Claude Code and Codex logs in folders you name. Use
+it to find what drives token use, and to compare sessions started before and
+after a change.
+
+```sh
+encrypted-context usage sessions --claude ~/.claude/projects \
+  --codex ~/.codex/sessions --since 2026-12-01 --split 2026-12-15
+```
+
+For each client it shows calls, input, cache share, output, mean context per call
+and the five largest sessions. It also shows how much input comes from:
+
+- the part of each call's context above `--ceiling`, 200,000 tokens by default
+- agents, and sessions over 300 calls
+- each model and effort level
+- responses that wait or check CI (Claude Code only)
+
+The first call of a new session is a guide to what loads at startup, such as
+instructions and tool definitions.
+
+How it counts:
+
+- A response logged on several lines, or copied into another log, counts once.
+- A response can run the model more than once, for example around an advisor
+  call. Each pass is a call with its own context. Advisor calls are listed
+  separately.
+- A response waits or checks CI when every tool call in it is a waiting tool, or
+  a Bash command containing `sleep N`, `gh run watch|view|list` or
+  `gh pr checks|view|status`. Such a command can do other work too, so read the
+  share as an estimate.
+- Sessions with an unknown start time count as started before `--split`.
+- Records it cannot read are reported as not counted.
+
+It reads every `.jsonl` file in those folders that changed since `--since`. There
+is no default folder, and links inside them are not followed. Nothing is written
+or sent. The output holds totals, dates, and model and effort names. `--names`
+adds log paths, which can include project names. `--format json` gives the
+figures to scripts.
+
+Clients may delete old logs, so an earlier period can be incomplete. Input counts
+every token processed, including cache reads. It is not a bill or an allowance.
 
 ## Reconcile a whole task
 
@@ -346,7 +391,7 @@ invented or multiplied by the number of tasks.
 
 Remaining FS2 work: wider client-version coverage,
 complete everyday host/worker/review captures and convenient weekly report
-rendering. Explicit task boundaries and worker-helper receipt imports are available. The current tool handles explicit exports immediately;
+rendering. Explicit task boundaries and worker-helper receipt imports are available. The current tool handles explicit exports immediately, and `usage sessions` reads folders you name;
 automatic session discovery, provider authentication and telemetry are excluded.
 
 ## First local acceptance

@@ -27,7 +27,9 @@ and startup hooks are optional.
 [Local graph viewer](docs/LOCAL-GRAPH.md): export a private offline source graph,
 follow static relationships and inspect exact evidence. Rust/Kotlin syntax spans
 are available in exploration and packet planning. [Installed usage accounting](docs/DAILY-USAGE.md)
-reconciles selected host receipts with an explicit task inventory.
+reconciles selected host receipts with an explicit task inventory. Its
+[`usage sessions`](docs/DAILY-USAGE.md#see-where-session-input-goes) command shows
+where Claude Code and Codex input goes, from log folders you name.
 
 [Shared workspace](docs/SHARED-WORKSPACE.md): encrypted reusable indexes, resumable
 batch warm-up, and advisory agent activity and addressed notes across worktrees.

@@ -84,6 +84,19 @@ above and `package` set to the actual npm or Cargo name. Restart after changing
 the selection. Each call reads committed inputs. No package is installed and no
 suggested test runs. See the [selection rules and limits](https://github.com/forgesworn/context/blob/main/docs/DEPENDENCY-SNAPSHOTS.md#trace-consumers).
 
+## See where session input goes
+
+`encrypted-context usage sessions` totals the Claude Code and Codex logs in
+folders you name: calls, input, cache share, context size, agents, long sessions,
+models and effort. It needs no repository, identity or network.
+
+```sh
+encrypted-context usage sessions --claude ~/.claude/projects --codex ~/.codex/sessions --since 2026-12-01
+```
+
+Add `--split DATE` to compare sessions started before and after a change. See
+[how it counts](https://github.com/forgesworn/context/blob/main/docs/DAILY-USAGE.md#see-where-session-input-goes).
+
 ## Navigate a repository
 
 `encrypted-context navigate /absolute/repository` serves seven stdio MCP tools
