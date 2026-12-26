@@ -1,6 +1,6 @@
 # Z1P Core
 
-> Local code graphs and bounded source evidence for coding agents, with an MCP integration and a local workspace dashboard.
+> Local code graphs and bounded source evidence for coding agents, through a CLI and MCP tools.
 
 Needs: Node.js 24+. Runs on your machine: no hosted service, no account, no money, no Nostr, no Lightning.
 
