@@ -122,7 +122,8 @@ fixture-qualified Claude transcripts and creates offline task summaries. Explici
 Ollama helper receipts are now supported, with operator-supplied attempt IDs and
 timestamps. Explicit `start`/`finish` commands now capture task windows and produce
 import specs with unknown acceptance/coverage. Real Claude exports and complete
-everyday captures remain open; automatic session discovery is excluded. Read-only local
+everyday captures remain open. `usage sessions` totals logs in folders the owner
+names; automatic session discovery is excluded. Read-only local
 exports are the source, not new provider authentication inside Context.
 Private prompts, source and billing remain local; no telemetry upload is added.
 

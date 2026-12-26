@@ -71,6 +71,9 @@ const usage=JSON.parse(readFileSync(files.usage,'utf8'));assert.equal(usage.usag
 writeFileSync(files.inventory,JSON.stringify({version:1,taskId:'fixture',repositoryId:'fixture',inventoryComplete:true,phases:{preparation:'not-used',host:'used',worker:'not-used',review:'not-used'},attempts:[{id:'fixture-1',client:'kimi',phase:'host',receiptSha256:usage.integritySha256}]}));
 run(['usage','task','--input',files.usage,'--spec',files.inventory,'--out',files.total]);
 const total=JSON.parse(readFileSync(files.total,'utf8'));assert.equal(total.taskTotalTokens,33);assert.equal(total.independentlyVerified,false);
+const logs=join(process.cwd(),'session-logs');mkdirSync(logs);
+writeFileSync(join(logs,'session.jsonl'),JSON.stringify({type:'assistant',timestamp:at,message:{id:'fixture',model:'fixture-model',usage:{input_tokens:10,cache_read_input_tokens:20,cache_creation_input_tokens:0,output_tokens:3}}})+'\n');
+const sessions=run(['usage','sessions','--claude',logs,'--format','json']);assert.equal(sessions.groups[0].input,30);
 const hostHome=join(process.cwd(),'hook-host');mkdirSync(join(hostHome,'skills/z1p-context'),{recursive:true});writeFileSync(join(hostHome,'skills/z1p-context/SKILL.md'),'Fixture shared skill');
 writeFileSync(join(hostHome,'settings.json'),'{"personal" : "preserve bytes"}');
 const preview=run(['setup-hooks','claude','--config-dir',hostHome]);assert.equal(preview.applied,false);assert.equal(readFileSync(join(hostHome,'settings.json'),'utf8'),'{"personal" : "preserve bytes"}');
