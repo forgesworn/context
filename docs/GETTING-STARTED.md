@@ -44,9 +44,9 @@ npm init -y
 npm install --ignore-scripts @forgesworn/context-tools@0.39.0
 ```
 
-A GitHub release can appear before its npm packages. To use its archives instead,
-download core and tools from the same release, verify their hashes against
-`SHA256SUMS`, and replace the last command with:
+A GitHub release can appear before its npm packages. If npm cannot find 0.39.0,
+use the release archives instead. Download core and tools from the same release,
+verify their hashes against `SHA256SUMS`, and replace the last command with:
 
 ```sh
 npm install --ignore-scripts /absolute/path/to/forgesworn-context-0.39.0.tgz \
